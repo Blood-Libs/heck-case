@@ -1,0 +1,462 @@
+/// Compact Unicode & ASCII character classification, UTF-8 codec, and
+/// `SpecialCasing.txt` multi-scalar case mapping tables for `heck_case`.
+///
+/// Performance & size architecture:
+/// - **ASCII (`0x00..=0x7F`):** 256-byte direct LUT `ASCII_CLS` classifying
+///   separator (0), digit (1), lowercase (2), uppercase (3), and non-ASCII (4)
+///   in a single byte load.
+/// - **Latin-1, Latin Ext-A/B, IPA, Greek & Cyrillic (`0x0080..=0x052F`):**
+///   304-byte 2-bit packed table `UNI_CLS_LOW` (`[u64; 38]`) providing O(1)
+///   branchless classification in 3 instructions.
+/// - **Remaining Unicode planes (`>= 0x0530`):** reuses `std.text.is_alphanumeric`
+///   plus 16-checkpoint 5-bit delta-varint tables `UNI_LOWER_HI` (857 B) and
+///   `UNI_UPPER_HI` (820 B) for exact Unicode `Lowercase` and `Uppercase`
+///   properties across all 1,112,064 scalars.
+/// - **Full case mappings:** `std.text.lower_char` / `std.text.upper_char`
+///   plus exact unconditional `SpecialCasing.txt` multi-scalar expansions:
+///   `U+0130` (`İ` -> `i\u{0307}`) for lowercase and all 102 entries (including
+///   `ß` -> `SS`, `ﬀ..ﬆ`, Greek polytonic, Armenian ligatures) packed into
+///   1,020 bytes for uppercase.
+namespace heck_case
+
+/// Scalar class: non-alphanumeric separator (word boundary).
+priv const CLS_SEP: u8 = 0u8
+/// Scalar class: alphanumeric without case (digits, CJK, Arabic, Titlecase, etc.).
+priv const CLS_ALNUM: u8 = 1u8
+/// Scalar class: Unicode `Lowercase` (implies alphanumeric).
+priv const CLS_LOWER: u8 = 2u8
+/// Scalar class: Unicode `Uppercase` (implies alphanumeric).
+priv const CLS_UPPER: u8 = 3u8
+/// Byte class: non-ASCII UTF-8 lead/continuation byte (`>= 0x80`).
+priv const CLS_NON_ASCII: u8 = 4u8
+
+/// 256-byte LUT classifying raw input bytes for the single-pass ASCII fast path.
+priv const ASCII_CLS: [u8; 256] = [
+    0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8,
+    0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8,
+    0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8,
+    1u8, 1u8, 1u8, 1u8, 1u8, 1u8, 1u8, 1u8, 1u8, 1u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8,
+    0u8, 3u8, 3u8, 3u8, 3u8, 3u8, 3u8, 3u8, 3u8, 3u8, 3u8, 3u8, 3u8, 3u8, 3u8, 3u8,
+    3u8, 3u8, 3u8, 3u8, 3u8, 3u8, 3u8, 3u8, 3u8, 3u8, 3u8, 0u8, 0u8, 0u8, 0u8, 0u8,
+    0u8, 2u8, 2u8, 2u8, 2u8, 2u8, 2u8, 2u8, 2u8, 2u8, 2u8, 2u8, 2u8, 2u8, 2u8, 2u8,
+    2u8, 2u8, 2u8, 2u8, 2u8, 2u8, 2u8, 2u8, 2u8, 2u8, 2u8, 0u8, 0u8, 0u8, 0u8, 0u8,
+    4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8,
+    4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8,
+    4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8,
+    4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8,
+    4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8,
+    4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8,
+    4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8,
+    4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8,
+]
+
+/// 2-bit packed classification table for `U+0080..=U+052F` (1,200 scalars:
+/// Latin-1, Latin Ext-A/B, IPA, Spacing Modifiers, Combining Marks, Greek,
+/// Cyrillic). Each 2-bit field encodes `0=SEP, 1=ALNUM, 2=LOWER, 3=UPPER`.
+priv const UNI_CLS_LOW: [u64; 38] = [
+    0x0000000000000000u64, 0x1524085000200000u64, 0xbfff3fffffffffffu64, 0xaaaa2aaaaaaaaaaau64,
+    0xbbbbbbbbbbbbbbbbu64, 0xeeeebbbbbbbbbbbbu64, 0xbbbbbbbbbbbaeeeeu64, 0xaeefbbbbbbbbbbbbu64,
+    0xefabfbeffafefbbeu64, 0xab6beefefbaefbbbu64, 0xbaeeeeeeee79e755u64, 0xbbbbfb9ebbbbbbbbu64,
+    0xbbbbbbbbbbbbbbbbu64, 0xbefaaabbbbbbbbbbu64, 0xaaaaaaaabbbbbfeeu64, 0xaaaaaaaaaaaaaaaau64,
+    0xaaaaa9aaaaaaaaaau64, 0x5556aaaaaaaaaaaau64, 0x000000055555500au64, 0x00000000110002aau64,
+    0x0000000000000000u64, 0x0000000000000000u64, 0x0000000000000800u64, 0xcaa0b1bb55555540u64,
+    0xfffffffef33f3000u64, 0xaaaaaaaaaaffffcfu64, 0xbbbbabfaeaaaaaaau64, 0xfebecbaabbbbbbbbu64,
+    0xffffffffffffffffu64, 0xaaaaaaaaffffffffu64, 0xaaaaaaaaaaaaaaaau64, 0xbbbbbbbbbbbbbbbbu64,
+    0xbbbbbbbbbbb0000bu64, 0xbbbbbbbbbbbbbbbbu64, 0xbbbbbbbbaeeeeeefu64, 0xbbbbbbbbbbbbbbbbu64,
+    0xbbbbbbbbbbbbbbbbu64, 0x00000000bbbbbbbbu64,
+]
+
+priv const UNI_LOWER_HI_MAX: u32 = 0x1e943u32
+priv const UNI_UPPER_HI_MAX: u32 = 0x1f189u32
+
+priv const UCD_VDIGIT_LUT: [u8; 128] = [
+    63u8, 63u8, 63u8, 63u8, 63u8, 63u8, 63u8, 63u8, 63u8, 63u8, 63u8, 63u8, 63u8, 63u8, 63u8, 63u8,
+    63u8, 63u8, 63u8, 63u8, 63u8, 63u8, 63u8, 63u8, 63u8, 63u8, 63u8, 63u8, 63u8, 63u8, 63u8, 63u8,
+    63u8, 63u8, 63u8, 63u8, 63u8, 63u8, 63u8, 63u8, 63u8, 63u8, 63u8, 61u8, 63u8, 63u8, 63u8, 63u8,
+    0u8, 2u8, 4u8, 6u8, 8u8, 10u8, 12u8, 14u8, 16u8, 18u8, 63u8, 63u8, 63u8, 63u8, 63u8, 63u8,
+    63u8, 20u8, 22u8, 24u8, 26u8, 28u8, 30u8, 32u8, 34u8, 36u8, 38u8, 40u8, 42u8, 44u8, 46u8, 48u8,
+    50u8, 52u8, 54u8, 56u8, 58u8, 60u8, 62u8, 53u8, 55u8, 57u8, 59u8, 63u8, 63u8, 63u8, 63u8, 63u8,
+    63u8, 1u8, 3u8, 5u8, 7u8, 9u8, 11u8, 13u8, 15u8, 17u8, 19u8, 21u8, 23u8, 25u8, 27u8, 29u8,
+    31u8, 33u8, 35u8, 37u8, 39u8, 41u8, 43u8, 45u8, 47u8, 49u8, 51u8, 63u8, 63u8, 63u8, 63u8, 63u8,
+]
+
+/// Unicode 16.0.0 `Lowercase` ranges starting at `>= U+0530` (401 ranges, 857 bytes).
+priv const UNI_LOWER_HI: str = "al1i1hW2k113yN5ce2810v3/5b2010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010181010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101885A78785A7878D2787878411603211832187A211z30D0GCn303130R04040218340b1F40lQPgW1p110311010104011173010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101011701040Cf11050tiU010101010101010101010101010101010101010101010J010101010101010101010101012f4010101010101210101010101010101010101010101010101010101010101010101010101019101020101010104010201210101010101010101010505010101010101010401020301010101010M21012vPk11D6p2aWJ6C4jb1Png1h1i4d1X4A1E1611dE0221j118fi1s1Z3LWz2VamLVWmPPQ61HQPQ310161AQPQPQPQPQPQPQPQPQRSO15QO15QO15QO15QO1510uz191J65f8Z1uf2b1"
+priv const UNI_LOWER_CHK_CP: [u32; 16] = [0u32, 7716u32, 7766u32, 7816u32, 7874u32, 7924u32, 8181u32, 11390u32, 11442u32, 11493u32, 42598u32, 42802u32, 42852u32, 42918u32, 43882u32, 120004u32]
+priv const UNI_LOWER_CHK_OFF: [u16; 16] = [0u16, 62u16, 112u16, 162u16, 212u16, 262u16, 312u16, 369u16, 419u16, 469u16, 522u16, 573u16, 623u16, 673u16, 725u16, 798u16]
+
+/// Unicode 16.0.0 `Uppercase` ranges starting at `>= U+0530` (385 ranges, 820 bytes).
+priv const UNI_UPPER_HI: str = "rj1f1jW2f11050sMv2te206k122aA01010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010901010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010109785A78785B010101087i23C3C3C4B3g8040322220346010101323A150QFJ0sPPqz1p1q10122010101310208210101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010801040nkU010101010101010101010101010101010101010101010J010101010101010101010101010h4010101010101030101010101010101010101010101010101010101010101010101010101010A010111010101040102010301010101010101010101414101010101010101310113050101010O0lzLPfg1h1i4d1Y4A1E1611kx1s1Z4LWz2VamLVanPPQPQPQ01120212317QPQ1132716R113141036RPQPQPQPQPQPUOb1Ob1Ob1Ob1Ob10vj4b1oa2P6P6P"
+priv const UNI_UPPER_CHK_CP: [u32; 16] = [0u32, 7711u32, 7759u32, 7807u32, 7863u32, 7911u32, 8140u32, 11370u32, 11431u32, 11479u32, 42589u32, 42789u32, 42839u32, 42903u32, 42969u32, 120042u32]
+priv const UNI_UPPER_CHK_OFF: [u16; 16] = [0u16, 60u16, 108u16, 156u16, 204u16, 252u16, 301u16, 355u16, 403u16, 451u16, 501u16, 550u16, 598u16, 646u16, 694u16, 760u16]
+
+/// Sorted keys for all 102 unconditional multi-scalar `SpecialCasing.txt` uppercase mappings.
+priv const SPECIAL_UPPER_KEYS: [u16; 102] = [
+    0x00dfu16, 0x0149u16, 0x01f0u16, 0x0390u16, 0x03b0u16, 0x0587u16, 0x1e96u16, 0x1e97u16,
+    0x1e98u16, 0x1e99u16, 0x1e9au16, 0x1f50u16, 0x1f52u16, 0x1f54u16, 0x1f56u16, 0x1f80u16,
+    0x1f81u16, 0x1f82u16, 0x1f83u16, 0x1f84u16, 0x1f85u16, 0x1f86u16, 0x1f87u16, 0x1f88u16,
+    0x1f89u16, 0x1f8au16, 0x1f8bu16, 0x1f8cu16, 0x1f8du16, 0x1f8eu16, 0x1f8fu16, 0x1f90u16,
+    0x1f91u16, 0x1f92u16, 0x1f93u16, 0x1f94u16, 0x1f95u16, 0x1f96u16, 0x1f97u16, 0x1f98u16,
+    0x1f99u16, 0x1f9au16, 0x1f9bu16, 0x1f9cu16, 0x1f9du16, 0x1f9eu16, 0x1f9fu16, 0x1fa0u16,
+    0x1fa1u16, 0x1fa2u16, 0x1fa3u16, 0x1fa4u16, 0x1fa5u16, 0x1fa6u16, 0x1fa7u16, 0x1fa8u16,
+    0x1fa9u16, 0x1faau16, 0x1fabu16, 0x1facu16, 0x1fadu16, 0x1faeu16, 0x1fafu16, 0x1fb2u16,
+    0x1fb3u16, 0x1fb4u16, 0x1fb6u16, 0x1fb7u16, 0x1fbcu16, 0x1fc2u16, 0x1fc3u16, 0x1fc4u16,
+    0x1fc6u16, 0x1fc7u16, 0x1fccu16, 0x1fd2u16, 0x1fd3u16, 0x1fd6u16, 0x1fd7u16, 0x1fe2u16,
+    0x1fe3u16, 0x1fe4u16, 0x1fe6u16, 0x1fe7u16, 0x1ff2u16, 0x1ff3u16, 0x1ff4u16, 0x1ff6u16,
+    0x1ff7u16, 0x1ffcu16, 0xfb00u16, 0xfb01u16, 0xfb02u16, 0xfb03u16, 0xfb04u16, 0xfb05u16,
+    0xfb06u16, 0xfb13u16, 0xfb14u16, 0xfb15u16, 0xfb16u16, 0xfb17u16,
+]
+
+/// Packed 2- or 3-scalar uppercase targets: `c0 | (c1 << 16) | (c2 << 32)` (`c2 == 0` when length 2).
+priv const SPECIAL_UPPER_VALS: [u64; 102] = [
+    0x000000530053u64, 0x0000004e02bcu64, 0x0000030c004au64, 0x030103080399u64,
+    0x0301030803a5u64, 0x000005520535u64, 0x000003310048u64, 0x000003080054u64,
+    0x0000030a0057u64, 0x0000030a0059u64, 0x000002be0041u64, 0x0000031303a5u64,
+    0x0300031303a5u64, 0x0301031303a5u64, 0x0342031303a5u64, 0x000003991f08u64,
+    0x000003991f09u64, 0x000003991f0au64, 0x000003991f0bu64, 0x000003991f0cu64,
+    0x000003991f0du64, 0x000003991f0eu64, 0x000003991f0fu64, 0x000003991f08u64,
+    0x000003991f09u64, 0x000003991f0au64, 0x000003991f0bu64, 0x000003991f0cu64,
+    0x000003991f0du64, 0x000003991f0eu64, 0x000003991f0fu64, 0x000003991f28u64,
+    0x000003991f29u64, 0x000003991f2au64, 0x000003991f2bu64, 0x000003991f2cu64,
+    0x000003991f2du64, 0x000003991f2eu64, 0x000003991f2fu64, 0x000003991f28u64,
+    0x000003991f29u64, 0x000003991f2au64, 0x000003991f2bu64, 0x000003991f2cu64,
+    0x000003991f2du64, 0x000003991f2eu64, 0x000003991f2fu64, 0x000003991f68u64,
+    0x000003991f69u64, 0x000003991f6au64, 0x000003991f6bu64, 0x000003991f6cu64,
+    0x000003991f6du64, 0x000003991f6eu64, 0x000003991f6fu64, 0x000003991f68u64,
+    0x000003991f69u64, 0x000003991f6au64, 0x000003991f6bu64, 0x000003991f6cu64,
+    0x000003991f6du64, 0x000003991f6eu64, 0x000003991f6fu64, 0x000003991fbau64,
+    0x000003990391u64, 0x000003990386u64, 0x000003420391u64, 0x039903420391u64,
+    0x000003990391u64, 0x000003991fcau64, 0x000003990397u64, 0x000003990389u64,
+    0x000003420397u64, 0x039903420397u64, 0x000003990397u64, 0x030003080399u64,
+    0x030103080399u64, 0x000003420399u64, 0x034203080399u64, 0x0300030803a5u64,
+    0x0301030803a5u64, 0x0000031303a1u64, 0x0000034203a5u64, 0x0342030803a5u64,
+    0x000003991ffau64, 0x0000039903a9u64, 0x00000399038fu64, 0x0000034203a9u64,
+    0x0399034203a9u64, 0x0000039903a9u64, 0x000000460046u64, 0x000000490046u64,
+    0x0000004c0046u64, 0x004900460046u64, 0x004c00460046u64, 0x000000540053u64,
+    0x000000540053u64, 0x000005460544u64, 0x000005350544u64, 0x0000053b0544u64,
+    0x00000546054eu64, 0x0000053d0544u64,
+]
+
+@inline(always)
+@overflow(wrap)
+priv fn ucd_var_bytes(tb: [u8], mut at: u64) -> u64 {
+    let raw0: u64 = UCD_VDIGIT_LUT[(tb[at] & 127u8).to_u64()].to_u64()
+    at += 1u64
+    if (raw0 & 1u64) == 0u64 {
+        return raw0 >> 1u64
+    }
+    let val: u64 = raw0 >> 1u64
+    let shift: u64 = 5u64
+    loop {
+        let raw: u64 = UCD_VDIGIT_LUT[(tb[at] & 127u8).to_u64()].to_u64()
+        at += 1u64
+        val = val | ((raw >> 1u64) << shift)
+        if (raw & 1u64) == 0u64 {
+            break val
+        }
+        shift += 5u64
+    }
+}
+
+@cold
+@overflow(wrap)
+priv fn ucd_range_contains(table: str, chk_cp: [u32; 16], chk_off: [u16; 16], c: u32) -> bool {
+    let slot: u64 = 0u64
+    if c >= chk_cp[8u64] { slot += 8u64 }
+    if c >= chk_cp[slot + 4u64] { slot += 4u64 }
+    if c >= chk_cp[slot + 2u64] { slot += 2u64 }
+    if c >= chk_cp[slot + 1u64] { slot += 1u64 }
+    let at: u64 = chk_off[slot].to_u64()
+    let prev: u64 = chk_cp[slot].to_u64()
+    let target: u64 = c.to_u64()
+    let tb: [u8] = table
+    let n: u64 = tb.len()
+    while at < n {
+        let lo: u64 = prev + ucd_var_bytes(tb, mut at)
+        let span: u64 = ucd_var_bytes(tb, mut at)
+        if target < lo {
+            return false
+        }
+        let hi: u64 = lo + span
+        if target <= hi {
+            return true
+        }
+        prev = hi + 1u64
+    }
+    false
+}
+
+/// Classifies any valid Unicode scalar `cp` into `CLS_SEP (0)`, `CLS_ALNUM (1)`,
+/// `CLS_LOWER (2)`, or `CLS_UPPER (3)` with zero heap allocations.
+@inline
+@overflow(wrap)
+priv fn classify_scalar(cp: u32) -> u8 {
+    if cp < 0x80u32 {
+        return ASCII_CLS[cp.to_u64()]
+    }
+    if cp <= 0x052Fu32 {
+        let idx: u64 = (cp - 0x80u32).to_u64()
+        return ((UNI_CLS_LOW[idx >> 5u64] >> ((idx & 31u64) << 1u64)) & 3u64).to_u8()
+    }
+    classify_scalar_hi(cp)
+}
+
+@cold
+@overflow(wrap)
+priv fn classify_scalar_hi(cp: u32) -> u8 {
+    if cp > 0x10FFFFu32 || (cp >= 0xD800u32 && cp <= 0xDFFFu32) {
+        return CLS_SEP
+    }
+    if !std.text.is_alphanumeric(std.text.Char(cp)) {
+        return CLS_SEP
+    }
+    if cp <= UNI_LOWER_HI_MAX && ucd_range_contains(UNI_LOWER_HI, UNI_LOWER_CHK_CP, UNI_LOWER_CHK_OFF, cp) {
+        return CLS_LOWER
+    }
+    if cp <= UNI_UPPER_HI_MAX && ucd_range_contains(UNI_UPPER_HI, UNI_UPPER_CHK_CP, UNI_UPPER_CHK_OFF, cp) {
+        return CLS_UPPER
+    }
+    CLS_ALNUM
+}
+
+/// Decodes one UTF-8 scalar at `input[at..end)` with zero heap allocations.
+/// Invalid/truncated sequences yield `(0xFFFD, 1)` without trapping.
+@inline
+@overflow(wrap)
+priv fn decode_utf8_lossy(input: [u8], at: u64, end: u64) -> (u32, u64) {
+    let b0: u8 = input[at]
+    if b0 < 0x80u8 {
+        return (b0.to_u32(), 1u64)
+    }
+    if b0 < 0xC2u8 || b0 > 0xF4u8 {
+        return (0xFFFDu32, 1u64)
+    }
+    let avail: u64 = end - at
+    if b0 < 0xE0u8 {
+        if avail >= 2u64 {
+            let b1: u8 = input[at + 1u64]
+            if (b1 & 0xC0u8) == 0x80u8 {
+                let cp: u32 = ((b0.to_u32() & 0x1Fu32) << 6u32) | (b1.to_u32() & 0x3Fu32)
+                return (cp, 2u64)
+            }
+        }
+        return (0xFFFDu32, 1u64)
+    }
+    if b0 < 0xF0u8 {
+        if avail >= 3u64 {
+            let b1: u8 = input[at + 1u64]
+            let b2: u8 = input[at + 2u64]
+            let lo2: u8 = if b0 == 0xE0u8 { 0xA0u8 } else { 0x80u8 }
+            let hi2: u8 = if b0 == 0xEDu8 { 0x9Fu8 } else { 0xBFu8 }
+            if b1 >= lo2 && b1 <= hi2 && (b2 & 0xC0u8) == 0x80u8 {
+                let cp: u32 = ((b0.to_u32() & 0x0Fu32) << 12u32)
+                    | ((b1.to_u32() & 0x3Fu32) << 6u32)
+                    | (b2.to_u32() & 0x3Fu32)
+                return (cp, 3u64)
+            }
+        }
+        return (0xFFFDu32, 1u64)
+    }
+    if avail >= 4u64 {
+        let b1: u8 = input[at + 1u64]
+        let b2: u8 = input[at + 2u64]
+        let b3: u8 = input[at + 3u64]
+        let lo2: u8 = if b0 == 0xF0u8 { 0x90u8 } else { 0x80u8 }
+        let hi2: u8 = if b0 == 0xF4u8 { 0x8Fu8 } else { 0xBFu8 }
+        if b1 >= lo2 && b1 <= hi2 && (b2 & 0xC0u8) == 0x80u8 && (b3 & 0xC0u8) == 0x80u8 {
+            let cp: u32 = ((b0.to_u32() & 0x07u32) << 18u32)
+                | ((b1.to_u32() & 0x3Fu32) << 12u32)
+                | ((b2.to_u32() & 0x3Fu32) << 6u32)
+                | (b3.to_u32() & 0x3Fu32)
+            return (cp, 4u64)
+        }
+    }
+    (0xFFFDu32, 1u64)
+}
+
+/// UTF-8 encoded byte length of Unicode scalar `cp`.
+@inline(always)
+priv fn utf8_len(cp: u32) -> u64 {
+    if cp < 0x80u32 {
+        1u64
+    } else if cp < 0x800u32 {
+        2u64
+    } else if cp < 0x10000u32 {
+        3u64
+    } else {
+        4u64
+    }
+}
+
+/// Encodes Unicode scalar `cp` as UTF-8 into `out[at..]`, returning the new offset.
+@inline
+@overflow(wrap)
+priv fn encode_utf8_into(cp: u32, mut out: [u8], at: u64) -> u64 fails { CaseError } {
+    let cap: u64 = out.len()
+    if cp < 0x80u32 {
+        if at >= cap {
+            fail CaseError.buffer_too_small(cap)
+        }
+        out[at] = cp.to_u8()
+        return at + 1u64
+    }
+    if cp < 0x800u32 {
+        if at + 2u64 > cap {
+            fail CaseError.buffer_too_small(cap)
+        }
+        out[at] = 0xC0u8 | (cp >> 6u32).to_u8()
+        out[at + 1u64] = 0x80u8 | (cp & 0x3Fu32).to_u8()
+        return at + 2u64
+    }
+    if cp < 0x10000u32 {
+        if at + 3u64 > cap {
+            fail CaseError.buffer_too_small(cap)
+        }
+        out[at] = 0xE0u8 | (cp >> 12u32).to_u8()
+        out[at + 1u64] = 0x80u8 | ((cp >> 6u32) & 0x3Fu32).to_u8()
+        out[at + 2u64] = 0x80u8 | (cp & 0x3Fu32).to_u8()
+        return at + 3u64
+    }
+    if at + 4u64 > cap {
+        fail CaseError.buffer_too_small(cap)
+    }
+    out[at] = 0xF0u8 | (cp >> 18u32).to_u8()
+    out[at + 1u64] = 0x80u8 | ((cp >> 12u32) & 0x3Fu32).to_u8()
+    out[at + 2u64] = 0x80u8 | ((cp >> 6u32) & 0x3Fu32).to_u8()
+    out[at + 3u64] = 0x80u8 | (cp & 0x3Fu32).to_u8()
+    at + 4u64
+}
+
+/// Binary searches `SPECIAL_UPPER_KEYS` for `cp`, returning packed targets or `0`.
+@cold
+@overflow(wrap)
+priv fn lookup_special_upper(cp: u32) -> u64 {
+    if cp > 0xFB17u32 {
+        return 0u64
+    }
+    let key: u16 = cp.to_u16()
+    let lo: u64 = 0u64
+    let hi: u64 = 102u64
+    while lo < hi {
+        let mid: u64 = lo + ((hi - lo) >> 1u64)
+        let mk: u16 = SPECIAL_UPPER_KEYS[mid]
+        if mk == key {
+            return SPECIAL_UPPER_VALS[mid]
+        }
+        if mk < key {
+            lo = mid + 1u64
+        } else {
+            hi = mid
+        }
+    }
+    0u64
+}
+
+/// Writes the full Unicode lowercase mapping of `cp` (matching Rust `char::to_lowercase()`)
+/// into `out[at..]`, returning the new offset.
+@inline
+@overflow(wrap)
+priv fn emit_lower_scalar(cp: u32, mut out: [u8], at: u64) -> u64 fails { CaseError } {
+    if cp < 0x80u32 {
+        let cap: u64 = out.len()
+        if at >= cap {
+            fail CaseError.buffer_too_small(cap)
+        }
+        let b: u8 = cp.to_u8()
+        out[at] = if b >= 0x41u8 && b <= 0x5Au8 { b + 0x20u8 } else { b }
+        return at + 1u64
+    }
+    // Only unconditional multi-scalar lowercase mapping in Unicode SpecialCasing.txt:
+    // U+0130 (İ) -> U+0069 (i) + U+0307 (combining dot above).
+    if cp == 0x0130u32 {
+        let p1: u64 = encode_utf8_into(0x0069u32, mut out, at)?
+        return encode_utf8_into(0x0307u32, mut out, p1)?
+    }
+    let mapped: u32 = std.text.lower_char(std.text.Char(cp))
+    encode_utf8_into(mapped, mut out, at)?
+}
+
+/// Exact UTF-8 byte length of full Unicode lowercase mapping of `cp`.
+@inline
+priv fn lower_scalar_utf8_len(cp: u32) -> u64 {
+    if cp < 0x80u32 {
+        return 1u64
+    }
+    if cp == 0x0130u32 {
+        return 3u64 // i (1 byte) + U+0307 (2 bytes)
+    }
+    let mapped: u32 = std.text.lower_char(std.text.Char(cp))
+    utf8_len(mapped)
+}
+
+/// Writes the full Unicode uppercase mapping of `cp` (matching Rust `char::to_uppercase()`)
+/// into `out[at..]`, returning the new offset.
+@inline
+@overflow(wrap)
+priv fn emit_upper_scalar(cp: u32, mut out: [u8], at: u64) -> u64 fails { CaseError } {
+    if cp < 0x80u32 {
+        let cap: u64 = out.len()
+        if at >= cap {
+            fail CaseError.buffer_too_small(cap)
+        }
+        let b: u8 = cp.to_u8()
+        out[at] = if b >= 0x61u8 && b <= 0x7Au8 { b - 0x20u8 } else { b }
+        return at + 1u64
+    }
+    // Fast inline hit for German sharp s: U+00DF (ß) -> "SS".
+    if cp == 0x00DFu32 {
+        let cap: u64 = out.len()
+        if at + 2u64 > cap {
+            fail CaseError.buffer_too_small(cap)
+        }
+        out[at] = 0x53u8
+        out[at + 1u64] = 0x53u8
+        return at + 2u64
+    }
+    if (cp >= 0x0149u32 && cp <= 0x0587u32)
+        || (cp >= 0x1E96u32 && cp <= 0x1FFCu32)
+        || (cp >= 0xFB00u32 && cp <= 0xFB17u32)
+    {
+        let packed: u64 = lookup_special_upper(cp)
+        if packed != 0u64 {
+            let c0: u32 = (packed & 0xFFFFu64).to_u32()
+            let c1: u32 = ((packed >> 16u64) & 0xFFFFu64).to_u32()
+            let c2: u32 = ((packed >> 32u64) & 0xFFFFu64).to_u32()
+            let p1: u64 = encode_utf8_into(c0, mut out, at)?
+            let p2: u64 = encode_utf8_into(c1, mut out, p1)?
+            if c2 != 0u32 {
+                return encode_utf8_into(c2, mut out, p2)?
+            }
+            return p2
+        }
+    }
+    let mapped: u32 = std.text.upper_char(std.text.Char(cp))
+    encode_utf8_into(mapped, mut out, at)?
+}
+
+/// Exact UTF-8 byte length of full Unicode uppercase mapping of `cp`.
+@inline
+@overflow(wrap)
+priv fn upper_scalar_utf8_len(cp: u32) -> u64 {
+    if cp < 0x80u32 {
+        return 1u64
+    }
+    if cp == 0x00DFu32 {
+        return 2u64
+    }
+    if (cp >= 0x0149u32 && cp <= 0x0587u32)
+        || (cp >= 0x1E96u32 && cp <= 0x1FFCu32)
+        || (cp >= 0xFB00u32 && cp <= 0xFB17u32)
+    {
+        let packed: u64 = lookup_special_upper(cp)
+        if packed != 0u64 {
+            let c0: u32 = (packed & 0xFFFFu64).to_u32()
+            let c1: u32 = ((packed >> 16u64) & 0xFFFFu64).to_u32()
+            let c2: u32 = ((packed >> 32u64) & 0xFFFFu64).to_u32()
+            let total: u64 = utf8_len(c0) + utf8_len(c1)
+            return if c2 != 0u32 { total + utf8_len(c2) } else { total }
+        }
+    }
+    let mapped: u32 = std.text.upper_char(std.text.Char(cp))
+    utf8_len(mapped)
+}

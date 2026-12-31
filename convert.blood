@@ -1,0 +1,603 @@
+/// Zero-allocation (`*_into`) and allocating (`str -> str`) case conversions
+/// with 100% semantic parity against `heck 0.5.0`.
+///
+/// Architecture:
+/// - **Fast path (pure ASCII):** single-pass byte engine using the 256-byte
+///   `ASCII_CLS` LUT with compile-time specialization over `(sep, word_mode)`.
+///   Performs zero UTF-8 decoding, zero pre-scans, and zero heap allocations.
+///   On the first non-ASCII byte (`>= 0x80`), returns `NON_ASCII_SENTINEL` and
+///   dispatches cleanly to the full Unicode path.
+/// - **Full Unicode path:** zero-allocation word segmentation via
+///   [[next_word_span]] + exact `heck 0.5.0` `lowercase` (with Greek final
+///   sigma `Σ` -> `ς` and `İ` -> `i\u{0307}`), `uppercase` (with all 102
+///   unconditional `SpecialCasing.txt` expansions such as `ß` -> `SS` and
+///   `ﬄ` -> `FFL`), and `capitalize` (first scalar `to_uppercase`, rest
+///   `lowercase`).
+namespace heck_case
+
+priv const WORD_LOWER: u8 = 0u8
+priv const WORD_UPPER: u8 = 1u8
+priv const WORD_CAP: u8 = 2u8
+priv const WORD_CAMEL: u8 = 3u8
+priv const NON_ASCII_SENTINEL: u64 = 0xFFFF_FFFF_FFFF_FFFFu64
+
+@inline(always)
+@overflow(wrap)
+priv fn ascii_lower_byte(b: u8) -> u8 {
+    if b >= 0x41u8 && b <= 0x5Au8 { b + 0x20u8 } else { b }
+}
+
+@inline(always)
+@overflow(wrap)
+priv fn ascii_upper_byte(b: u8) -> u8 {
+    if b >= 0x61u8 && b <= 0x7Au8 { b - 0x20u8 } else { b }
+}
+
+@inline(always)
+priv fn map_ascii_byte(b: u8, word_mode: u8, at_word_start: bool, first_word: bool) -> u8 {
+    if word_mode == WORD_LOWER {
+        ascii_lower_byte(b)
+    } else if word_mode == WORD_UPPER {
+        ascii_upper_byte(b)
+    } else if word_mode == WORD_CAP {
+        if at_word_start { ascii_upper_byte(b) } else { ascii_lower_byte(b) }
+    } else {
+        if at_word_start && !first_word { ascii_upper_byte(b) } else { ascii_lower_byte(b) }
+    }
+}
+
+/// Single-pass pure-ASCII conversion into `out` when `out` is guaranteed large
+/// enough for any ASCII expansion (`out.len() >= n` if `sep == 0`, else
+/// `out.len() >= 2 * n`). Returns `NON_ASCII_SENTINEL` on the first non-ASCII
+/// byte (`>= 0x80`).
+@inline(always)
+@overflow(wrap)
+priv fn convert_ascii_fast(
+    input: [u8],
+    mut out: [u8],
+    sep: u8,
+    word_mode: u8,
+) -> u64 {
+    let n: u64 = input.len()
+    let i: u64 = 0u64
+    let w: u64 = 0u64
+    let first_word: bool = true
+
+    while i < n {
+        let b0: u8 = input[i]
+        let c0: u8 = ASCII_CLS[b0.to_u64()]
+        if c0 == CLS_SEP {
+            i += 1u64
+            continue
+        }
+        if c0 == CLS_NON_ASCII {
+            return NON_ASCII_SENTINEL
+        }
+
+        let cur_b: u8 = b0
+        let cur_c: u8 = c0
+        let mode: u8 = 0u8
+        let at_word_start: bool = true
+        i += 1u64
+
+        loop {
+            if i < n {
+                let next_b: u8 = input[i]
+                let next_c: u8 = ASCII_CLS[next_b.to_u64()]
+                if next_c == CLS_NON_ASCII {
+                    return NON_ASCII_SENTINEL
+                }
+                if next_c != CLS_SEP {
+                    let next_mode: u8 = if cur_c >= CLS_LOWER { cur_c } else { mode }
+                    if next_mode == CLS_LOWER && next_c == CLS_UPPER {
+                        // Rule 1: boundary AFTER cur_b
+                        if at_word_start {
+                            if !first_word && sep != 0u8 {
+                                out[w] = sep
+                                w += 1u64
+                            }
+                            out[w] = map_ascii_byte(cur_b, word_mode, true, first_word)
+                            w += 1u64
+                        } else {
+                            out[w] = map_ascii_byte(cur_b, word_mode, false, first_word)
+                            w += 1u64
+                        }
+                        first_word = false
+                        at_word_start = true
+                        mode = 0u8
+                    } else if mode == CLS_UPPER && cur_c == CLS_UPPER && next_c == CLS_LOWER {
+                        // Rule 2: boundary BEFORE cur_b (cur_b starts a new word)
+                        first_word = false
+                        if sep != 0u8 {
+                            out[w] = sep
+                            w += 1u64
+                        }
+                        out[w] = map_ascii_byte(cur_b, word_mode, true, false)
+                        w += 1u64
+                        at_word_start = false
+                        mode = 0u8
+                    } else {
+                        if at_word_start {
+                            if !first_word && sep != 0u8 {
+                                out[w] = sep
+                                w += 1u64
+                            }
+                            out[w] = map_ascii_byte(cur_b, word_mode, true, first_word)
+                            w += 1u64
+                            at_word_start = false
+                        } else {
+                            out[w] = map_ascii_byte(cur_b, word_mode, false, first_word)
+                            w += 1u64
+                        }
+                        mode = next_mode
+                    }
+                    cur_b = next_b
+                    cur_c = next_c
+                    i += 1u64
+                    continue
+                }
+                // next_c == CLS_SEP: skip separator after emitting trailing byte
+                i += 1u64
+            }
+
+            if at_word_start {
+                if !first_word && sep != 0u8 {
+                    out[w] = sep
+                    w += 1u64
+                }
+                out[w] = map_ascii_byte(cur_b, word_mode, true, first_word)
+                w += 1u64
+            } else {
+                out[w] = map_ascii_byte(cur_b, word_mode, false, first_word)
+                w += 1u64
+            }
+            first_word = false
+            break
+        }
+    }
+
+    w
+}
+
+/// Writes `input[start..end)` lowercased with `heck 0.5.0` semantics (final
+/// Greek `'Σ'` -> `'ς'`, `'İ'` -> `"i\u{0307}"`).
+@inline
+@overflow(wrap)
+priv fn emit_word_lower(input: [u8], start: u64, end: u64, mut out: [u8], w0: u64) -> u64 fails { CaseError } {
+    let w: u64 = w0
+    let p: u64 = start
+    let cap: u64 = out.len()
+    while p < end {
+        let b: u8 = input[p]
+        if b < 0x80u8 {
+            if w >= cap {
+                fail CaseError.buffer_too_small(cap)
+            }
+            out[w] = ascii_lower_byte(b)
+            w += 1u64
+            p += 1u64
+        } else {
+            let (cp, step): (u32, u64) = decode_utf8_lossy(input, p, end)
+            let next_p: u64 = p + step
+            if cp == 0x03A3u32 && next_p >= end {
+                // Greek capital sigma at the end of a word becomes final sigma (ς).
+                w = encode_utf8_into(0x03C2u32, mut out, w)?
+            } else {
+                w = emit_lower_scalar(cp, mut out, w)?
+            }
+            p = next_p
+        }
+    }
+    w
+}
+
+/// Writes `input[start..end)` uppercased with full `SpecialCasing.txt` parity.
+@inline
+@overflow(wrap)
+priv fn emit_word_upper(input: [u8], start: u64, end: u64, mut out: [u8], w0: u64) -> u64 fails { CaseError } {
+    let w: u64 = w0
+    let p: u64 = start
+    let cap: u64 = out.len()
+    while p < end {
+        let b: u8 = input[p]
+        if b < 0x80u8 {
+            if w >= cap {
+                fail CaseError.buffer_too_small(cap)
+            }
+            out[w] = ascii_upper_byte(b)
+            w += 1u64
+            p += 1u64
+        } else {
+            let (cp, step): (u32, u64) = decode_utf8_lossy(input, p, end)
+            w = emit_upper_scalar(cp, mut out, w)?
+            p += step
+        }
+    }
+    w
+}
+
+/// Writes `input[start..end)` capitalized with `heck 0.5.0` semantics: first
+/// scalar via `to_uppercase()`, remaining scalars via `lowercase()` (including
+/// Greek final sigma).
+@inline
+@overflow(wrap)
+priv fn emit_word_capitalize(input: [u8], start: u64, end: u64, mut out: [u8], w0: u64) -> u64 fails { CaseError } {
+    if start >= end {
+        return w0
+    }
+    let b0: u8 = input[start]
+    if b0 < 0x80u8 {
+        let cap: u64 = out.len()
+        if w0 >= cap {
+            fail CaseError.buffer_too_small(cap)
+        }
+        out[w0] = ascii_upper_byte(b0)
+        return emit_word_lower(input, start + 1u64, end, mut out, w0 + 1u64)?
+    }
+    let (cp0, step0): (u32, u64) = decode_utf8_lossy(input, start, end)
+    let w1: u64 = emit_upper_scalar(cp0, mut out, w0)?
+    let rest: u64 = start + step0
+    if rest < end {
+        return emit_word_lower(input, rest, end, mut out, w1)?
+    }
+    w1
+}
+
+/// Full Unicode & tight-buffer conversion engine (zero heap allocations).
+@overflow(wrap)
+priv fn convert_unicode_into(
+    input: [u8],
+    mut out: [u8],
+    sep: u8,
+    word_mode: u8,
+) -> u64 fails { CaseError } {
+    let cursor: u64 = 0u64
+    let w: u64 = 0u64
+    let first_word: bool = true
+    let cap: u64 = out.len()
+
+    while next_word_span(input, mut cursor) is .Some(span) {
+        if !first_word && sep != 0u8 {
+            if w >= cap {
+                fail CaseError.buffer_too_small(cap)
+            }
+            out[w] = sep
+            w += 1u64
+        }
+        if word_mode == WORD_LOWER {
+            w = emit_word_lower(input, span.start, span.end, mut out, w)?
+        } else if word_mode == WORD_UPPER {
+            w = emit_word_upper(input, span.start, span.end, mut out, w)?
+        } else if word_mode == WORD_CAP {
+            w = emit_word_capitalize(input, span.start, span.end, mut out, w)?
+        } else if first_word {
+            w = emit_word_lower(input, span.start, span.end, mut out, w)?
+        } else {
+            w = emit_word_capitalize(input, span.start, span.end, mut out, w)?
+        }
+        first_word = false
+    }
+
+    w
+}
+
+@inline(always)
+@overflow(wrap)
+priv fn convert_dispatch_into(
+    input: [u8],
+    mut out: [u8],
+    sep: u8,
+    word_mode: u8,
+) -> u64 fails { CaseError } {
+    let n: u64 = input.len()
+    if n == 0u64 {
+        return 0u64
+    }
+    let fast_ok: bool = if sep == 0u8 { out.len() >= n } else { (out.len() >> 1u64) >= n }
+    if fast_ok {
+        let written: u64 = convert_ascii_fast(input, mut out, sep, word_mode)
+        if written != NON_ASCII_SENTINEL {
+            return written
+        }
+    }
+    convert_unicode_into(input, mut out, sep, word_mode)?
+}
+
+// ---------------------------------------------------------------------------
+// Zero-allocation `*_into` public API (`@budget(max_heap_allocs: 0)`)
+// ---------------------------------------------------------------------------
+
+/// Converts `input` to `snake_case` directly into `out` with zero heap
+/// allocations, returning the UTF-8 byte length written.
+@inline
+pub fn to_snake_case_into(input: [u8], mut out: [u8]) -> u64 fails { CaseError } {
+    convert_dispatch_into(input, mut out, 0x5Fu8, WORD_LOWER)?
+}
+
+/// Alias for [[to_snake_case_into]] (`snek_case`).
+@inline(always)
+pub fn to_snek_case_into(input: [u8], mut out: [u8]) -> u64 fails { CaseError } {
+    to_snake_case_into(input, mut out)?
+}
+
+/// Converts `input` to `SHOUTY_SNAKE_CASE` directly into `out` with zero heap
+/// allocations, returning the UTF-8 byte length written.
+@inline
+pub fn to_shouty_snake_case_into(input: [u8], mut out: [u8]) -> u64 fails { CaseError } {
+    convert_dispatch_into(input, mut out, 0x5Fu8, WORD_UPPER)?
+}
+
+/// Alias for [[to_shouty_snake_case_into]] (`SHOUTY_SNEK_CASE`).
+@inline(always)
+pub fn to_shouty_snek_case_into(input: [u8], mut out: [u8]) -> u64 fails { CaseError } {
+    to_shouty_snake_case_into(input, mut out)?
+}
+
+/// Converts `input` to `kebab-case` directly into `out` with zero heap
+/// allocations, returning the UTF-8 byte length written.
+@inline
+pub fn to_kebab_case_into(input: [u8], mut out: [u8]) -> u64 fails { CaseError } {
+    convert_dispatch_into(input, mut out, 0x2Du8, WORD_LOWER)?
+}
+
+/// Converts `input` to `SHOUTY-KEBAB-CASE` directly into `out` with zero heap
+/// allocations, returning the UTF-8 byte length written.
+@inline
+pub fn to_shouty_kebab_case_into(input: [u8], mut out: [u8]) -> u64 fails { CaseError } {
+    convert_dispatch_into(input, mut out, 0x2Du8, WORD_UPPER)?
+}
+
+/// Converts `input` to `UpperCamelCase` (`PascalCase`) directly into `out`
+/// with zero heap allocations, returning the UTF-8 byte length written.
+@inline
+pub fn to_upper_camel_case_into(input: [u8], mut out: [u8]) -> u64 fails { CaseError } {
+    convert_dispatch_into(input, mut out, 0u8, WORD_CAP)?
+}
+
+/// Alias for [[to_upper_camel_case_into]] (`PascalCase`).
+@inline(always)
+pub fn to_pascal_case_into(input: [u8], mut out: [u8]) -> u64 fails { CaseError } {
+    to_upper_camel_case_into(input, mut out)?
+}
+
+/// Converts `input` to `lowerCamelCase` directly into `out` with zero heap
+/// allocations, returning the UTF-8 byte length written.
+@inline
+pub fn to_lower_camel_case_into(input: [u8], mut out: [u8]) -> u64 fails { CaseError } {
+    convert_dispatch_into(input, mut out, 0u8, WORD_CAMEL)?
+}
+
+/// Converts `input` to `Title Case` directly into `out` with zero heap
+/// allocations, returning the UTF-8 byte length written.
+@inline
+pub fn to_title_case_into(input: [u8], mut out: [u8]) -> u64 fails { CaseError } {
+    convert_dispatch_into(input, mut out, 0x20u8, WORD_CAP)?
+}
+
+/// Converts `input` to `Train-Case` directly into `out` with zero heap
+/// allocations, returning the UTF-8 byte length written.
+@inline
+pub fn to_train_case_into(input: [u8], mut out: [u8]) -> u64 fails { CaseError } {
+    convert_dispatch_into(input, mut out, 0x2Du8, WORD_CAP)?
+}
+
+/// Converts `input` into `out` using dynamic `kind` with zero heap allocations,
+/// returning the UTF-8 byte length written.
+pub fn convert_into(kind: CaseKind, input: [u8], mut out: [u8]) -> u64 fails { CaseError } {
+    match kind {
+        .Snake => to_snake_case_into(input, mut out)?,
+        .ShoutySnake => to_shouty_snake_case_into(input, mut out)?,
+        .Kebab => to_kebab_case_into(input, mut out)?,
+        .ShoutyKebab => to_shouty_kebab_case_into(input, mut out)?,
+        .UpperCamel => to_upper_camel_case_into(input, mut out)?,
+        .LowerCamel => to_lower_camel_case_into(input, mut out)?,
+        .Title => to_title_case_into(input, mut out)?,
+        .Train => to_train_case_into(input, mut out)?,
+    }
+}
+
+/// Computes the exact UTF-8 byte length of converting `input` to `kind` with
+/// zero heap allocations.
+@overflow(wrap)
+pub fn converted_len(kind: CaseKind, input: [u8]) -> u64 {
+    let sep: u8 = match kind {
+        .Snake => 0x5Fu8,
+        .ShoutySnake => 0x5Fu8,
+        .Kebab => 0x2Du8,
+        .ShoutyKebab => 0x2Du8,
+        .UpperCamel => 0u8,
+        .LowerCamel => 0u8,
+        .Title => 0x20u8,
+        .Train => 0x2Du8,
+    }
+    let word_mode: u8 = match kind {
+        .Snake => WORD_LOWER,
+        .Kebab => WORD_LOWER,
+        .ShoutySnake => WORD_UPPER,
+        .ShoutyKebab => WORD_UPPER,
+        .UpperCamel => WORD_CAP,
+        .Title => WORD_CAP,
+        .Train => WORD_CAP,
+        .LowerCamel => WORD_CAMEL,
+    }
+
+    let cursor: u64 = 0u64
+    let total: u64 = 0u64
+    let first_word: bool = true
+
+    while next_word_span(input, mut cursor) is .Some(span) {
+        if !first_word && sep != 0u8 {
+            total += 1u64
+        }
+        let p: u64 = span.start
+        let is_first_char: bool = true
+        while p < span.end {
+            let b: u8 = input[p]
+            if b < 0x80u8 {
+                total += 1u64
+                p += 1u64
+            } else {
+                let (cp, step): (u32, u64) = decode_utf8_lossy(input, p, span.end)
+                let next_p: u64 = p + step
+                if word_mode == WORD_LOWER {
+                    if cp == 0x03A3u32 && next_p >= span.end {
+                        total += 2u64 // 'ς' is 2 UTF-8 bytes
+                    } else {
+                        total += lower_scalar_utf8_len(cp)
+                    }
+                } else if word_mode == WORD_UPPER {
+                    total += upper_scalar_utf8_len(cp)
+                } else if word_mode == WORD_CAP {
+                    if is_first_char {
+                        total += upper_scalar_utf8_len(cp)
+                    } else if cp == 0x03A3u32 && next_p >= span.end {
+                        total += 2u64
+                    } else {
+                        total += lower_scalar_utf8_len(cp)
+                    }
+                } else if first_word {
+                    if cp == 0x03A3u32 && next_p >= span.end {
+                        total += 2u64
+                    } else {
+                        total += lower_scalar_utf8_len(cp)
+                    }
+                } else if is_first_char {
+                    total += upper_scalar_utf8_len(cp)
+                } else if cp == 0x03A3u32 && next_p >= span.end {
+                    total += 2u64
+                } else {
+                    total += lower_scalar_utf8_len(cp)
+                }
+                p = next_p
+            }
+            is_first_char = false
+        }
+        first_word = false
+    }
+
+    total
+}
+
+// ---------------------------------------------------------------------------
+// Allocating convenience API (`str -> str`)
+// ---------------------------------------------------------------------------
+
+/// Converts `s` to `kind`, returning an owned `str`.
+/// Uses a 256-byte stack scratch buffer for typical identifiers (`<= 80` bytes)
+/// to avoid resizing, and exact `converted_len` sizing for longer inputs.
+pub fn convert(kind: CaseKind, s: str) -> str {
+    let n: u64 = s.len()
+    if n == 0u64 {
+        return ""
+    }
+    if n <= 80u64 {
+        let tmp: [u8; 256] = [0u8; 256]
+        let r: Result<u64, CaseError> = try convert_into(kind, s, mut tmp)
+        if r is .Ok(written) {
+            if written == 0u64 {
+                return ""
+            }
+            let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(written)
+            out.push_bytes(tmp[0u64..written])
+            return out.into_str_lossy()
+        }
+    }
+    let need: u64 = converted_len(kind, s)
+    if need == 0u64 {
+        return ""
+    }
+    let out: std.bytes.Bytes = std.bytes.Bytes.zeroed(need)
+    {
+        let dst: [u8] = out.slice_mut(0u64, need)
+        let _ = convert_into(kind, s, mut dst) catch { CaseError { .. } => 0u64 }
+    }
+    out.into_str_lossy()
+}
+
+/// Converts `s` to `snake_case`.
+@inline
+pub fn to_snake_case(s: str) -> str {
+    convert(.Snake, s)
+}
+
+/// Alias for [[to_snake_case]] (`snek_case`, matching `heck::ToSnekCase`).
+@inline(always)
+pub fn to_snek_case(s: str) -> str {
+    convert(.Snake, s)
+}
+
+/// Converts `s` to `SHOUTY_SNAKE_CASE`.
+@inline
+pub fn to_shouty_snake_case(s: str) -> str {
+    convert(.ShoutySnake, s)
+}
+
+/// Alias for [[to_shouty_snake_case]] (`SHOUTY_SNEK_CASE`, matching `heck::ToShoutySnekCase`).
+@inline(always)
+pub fn to_shouty_snek_case(s: str) -> str {
+    convert(.ShoutySnake, s)
+}
+
+/// Converts `s` to `kebab-case`.
+@inline
+pub fn to_kebab_case(s: str) -> str {
+    convert(.Kebab, s)
+}
+
+/// Converts `s` to `SHOUTY-KEBAB-CASE`.
+@inline
+pub fn to_shouty_kebab_case(s: str) -> str {
+    convert(.ShoutyKebab, s)
+}
+
+/// Converts `s` to `UpperCamelCase` (`PascalCase`).
+@inline
+pub fn to_upper_camel_case(s: str) -> str {
+    convert(.UpperCamel, s)
+}
+
+/// Alias for [[to_upper_camel_case]] (`PascalCase`, matching `heck::ToPascalCase`).
+@inline(always)
+pub fn to_pascal_case(s: str) -> str {
+    convert(.UpperCamel, s)
+}
+
+/// Converts `s` to `lowerCamelCase`.
+@inline
+pub fn to_lower_camel_case(s: str) -> str {
+    convert(.LowerCamel, s)
+}
+
+/// Converts `s` to `Title Case`.
+@inline
+pub fn to_title_case(s: str) -> str {
+    convert(.Title, s)
+}
+
+/// Converts `s` to `Train-Case`.
+@inline
+pub fn to_train_case(s: str) -> str {
+    convert(.Train, s)
+}
+
+// ---------------------------------------------------------------------------
+// Method forms on CaseKind
+// ---------------------------------------------------------------------------
+
+/// Converts `s` to `kind`, returning an owned `str`.
+@inline(always)
+pub fn CaseKind.convert(kind: CaseKind, s: str) -> str {
+    convert(kind, s)
+}
+
+/// Converts `input` into `out` with zero heap allocations.
+@inline(always)
+pub fn CaseKind.convert_into(kind: CaseKind, input: [u8], mut out: [u8]) -> u64 fails { CaseError } {
+    convert_into(kind, input, mut out)?
+}
+
+/// Exact UTF-8 byte length of converting `input` to `kind` with zero heap allocations.
+@inline(always)
+pub fn CaseKind.converted_len(kind: CaseKind, input: [u8]) -> u64 {
+    converted_len(kind, input)
+}

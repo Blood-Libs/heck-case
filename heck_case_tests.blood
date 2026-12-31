@@ -1,0 +1,789 @@
+/// Comprehensive unit and regression tests for `heck_case`, porting 100% of
+/// upstream `heck 0.5.0` tests (`snake.rs`, `shouty_snake.rs`, `kebab.rs`,
+/// `shouty_kebab.rs`, `upper_camel.rs`, `lower_camel.rs`, `title.rs`, `train.rs`)
+/// plus Unicode `SpecialCasing.txt`, Greek final sigma, acronyms, digits,
+/// `WordIter`, `converted_len`, and tight-buffer `CaseError` edge cases.
+namespace heck_case
+
+priv fn assert_into_eq(kind: CaseKind, input: str, expected: str) {
+    let buf: [u8; 256] = [0u8; 256]
+    let n: u64 = convert_into(kind, input, mut buf) catch { CaseError { .. } => 999999u64 }
+    assert n == expected.len()
+    assert std.bytes.eq(buf[0u64..n], expected)
+    assert converted_len(kind, input) == expected.len()
+}
+
+// ---------------------------------------------------------------------------
+// 1. Upstream `heck 0.5.0` `snake.rs` (all 24 tests + doc + snek alias)
+// ---------------------------------------------------------------------------
+
+test "upstream_snake_core_cases" {
+    assert to_snake_case("CamelCase") == "camel_case"
+    assert to_snake_case("This is Human case.") == "this_is_human_case"
+    assert to_snake_case("MixedUP CamelCase, with some Spaces") == "mixed_up_camel_case_with_some_spaces"
+    assert to_snake_case("mixed_up_ snake_case with some _spaces") == "mixed_up_snake_case_with_some_spaces"
+    assert to_snake_case("kebab-case") == "kebab_case"
+    assert to_snake_case("SHOUTY_SNAKE_CASE") == "shouty_snake_case"
+    assert to_snake_case("snake_case") == "snake_case"
+    assert to_snake_case("this-contains_ ALLKinds OfWord_Boundaries") == "this_contains_all_kinds_of_word_boundaries"
+    assert to_snake_case("XΣXΣ baﬄe") == "xσxς_baﬄe"
+    assert to_snake_case("XMLHttpRequest") == "xml_http_request"
+    assert to_snake_case("We carry a new world here, in our hearts.") == "we_carry_a_new_world_here_in_our_hearts"
+}
+
+test "upstream_snake_digits_and_acronyms" {
+    assert to_snake_case("FIELD_NAME11") == "field_name11"
+    assert to_snake_case("99BOTTLES") == "99bottles"
+    assert to_snake_case("FieldNamE11") == "field_nam_e11"
+    assert to_snake_case("abc123def456") == "abc123def456"
+    assert to_snake_case("abc123DEF456") == "abc123_def456"
+    assert to_snake_case("abc123Def456") == "abc123_def456"
+    assert to_snake_case("abc123DEf456") == "abc123_d_ef456"
+    assert to_snake_case("ABC123def456") == "abc123def456"
+    assert to_snake_case("ABC123DEF456") == "abc123def456"
+    assert to_snake_case("ABC123Def456") == "abc123_def456"
+    assert to_snake_case("ABC123DEf456") == "abc123d_ef456"
+    assert to_snake_case("ABC123dEEf456FOO") == "abc123d_e_ef456_foo"
+    assert to_snake_case("abcDEF") == "abc_def"
+    assert to_snake_case("ABcDE") == "a_bc_de"
+}
+
+test "upstream_snek_alias" {
+    assert to_snek_case("XMLHttpRequest") == "xml_http_request"
+    assert to_snek_case("We carry a new world here, in our hearts.") == "we_carry_a_new_world_here_in_our_hearts"
+    let buf: [u8; 64] = [0u8; 64]
+    let n: u64 = to_snek_case_into("CamelCase", mut buf)?
+    assert std.bytes.eq(buf[0u64..n], "camel_case")
+    assert CaseKind.snek() == .Snake
+}
+
+// ---------------------------------------------------------------------------
+// 2. Upstream `heck 0.5.0` `shouty_snake.rs` (all 10 tests + doc + alias)
+// ---------------------------------------------------------------------------
+
+test "upstream_shouty_snake_all_cases" {
+    assert to_shouty_snake_case("CamelCase") == "CAMEL_CASE"
+    assert to_shouty_snake_case("This is Human case.") == "THIS_IS_HUMAN_CASE"
+    assert to_shouty_snake_case("MixedUP CamelCase, with some Spaces") == "MIXED_UP_CAMEL_CASE_WITH_SOME_SPACES"
+    assert to_shouty_snake_case("mixed_up_snake_case with some _spaces") == "MIXED_UP_SNAKE_CASE_WITH_SOME_SPACES"
+    assert to_shouty_snake_case("kebab-case") == "KEBAB_CASE"
+    assert to_shouty_snake_case("SHOUTY_SNAKE_CASE") == "SHOUTY_SNAKE_CASE"
+    assert to_shouty_snake_case("snake_case") == "SNAKE_CASE"
+    assert to_shouty_snake_case("this-contains_ ALLKinds OfWord_Boundaries") == "THIS_CONTAINS_ALL_KINDS_OF_WORD_BOUNDARIES"
+    assert to_shouty_snake_case("XΣXΣ baﬄe") == "XΣXΣ_BAFFLE"
+    assert to_shouty_snake_case("XMLHttpRequest") == "XML_HTTP_REQUEST"
+    assert to_shouty_snake_case("That world is growing in this minute.") == "THAT_WORLD_IS_GROWING_IN_THIS_MINUTE"
+}
+
+test "upstream_shouty_snek_alias" {
+    assert to_shouty_snek_case("XMLHttpRequest") == "XML_HTTP_REQUEST"
+    assert to_shouty_snek_case("XΣXΣ baﬄe") == "XΣXΣ_BAFFLE"
+    let buf: [u8; 64] = [0u8; 64]
+    let n: u64 = to_shouty_snek_case_into("kebab-case", mut buf)?
+    assert std.bytes.eq(buf[0u64..n], "KEBAB_CASE")
+    assert CaseKind.shouty_snek() == .ShoutySnake
+}
+
+// ---------------------------------------------------------------------------
+// 3. Upstream `heck 0.5.0` `kebab.rs` (all 13 tests + doc)
+// ---------------------------------------------------------------------------
+
+test "upstream_kebab_all_cases" {
+    assert to_kebab_case("CamelCase") == "camel-case"
+    assert to_kebab_case("This is Human case.") == "this-is-human-case"
+    assert to_kebab_case("MixedUP CamelCase, with some Spaces") == "mixed-up-camel-case-with-some-spaces"
+    assert to_kebab_case("mixed_up_ snake_case with some _spaces") == "mixed-up-snake-case-with-some-spaces"
+    assert to_kebab_case("kebab-case") == "kebab-case"
+    assert to_kebab_case("SHOUTY_SNAKE_CASE") == "shouty-snake-case"
+    assert to_kebab_case("snake_case") == "snake-case"
+    assert to_kebab_case("this-contains_ ALLKinds OfWord_Boundaries") == "this-contains-all-kinds-of-word-boundaries"
+    assert to_kebab_case("XΣXΣ baﬄe") == "xσxς-baﬄe"
+    assert to_kebab_case("XMLHttpRequest") == "xml-http-request"
+    assert to_kebab_case("We are going to inherit the earth.") == "we-are-going-to-inherit-the-earth"
+}
+
+test "upstream_kebab_arabic_japanese_chinese" {
+    // Arabic with diacritics (Alphabetic via Other_Alphabetic), Japanese, Chinese
+    assert to_kebab_case("لِنَذْهَبْ إِلَى السِّيْنَمَا") == "لِنَذْهَبْ-إِلَى-السِّيْنَمَا"
+    assert to_kebab_case("ファイルを読み込み") == "ファイルを読み込み"
+    assert to_kebab_case("祝你一天过得愉快") == "祝你一天过得愉快"
+}
+
+// ---------------------------------------------------------------------------
+// 4. Upstream `heck 0.5.0` `shouty_kebab.rs` (all 11 tests + doc)
+// ---------------------------------------------------------------------------
+
+test "upstream_shouty_kebab_all_cases" {
+    assert to_shouty_kebab_case("CamelCase") == "CAMEL-CASE"
+    assert to_shouty_kebab_case("This is Human case.") == "THIS-IS-HUMAN-CASE"
+    assert to_shouty_kebab_case("MixedUP CamelCase, with some Spaces") == "MIXED-UP-CAMEL-CASE-WITH-SOME-SPACES"
+    assert to_shouty_kebab_case("mixed_up_ snake_case with some _spaces") == "MIXED-UP-SNAKE-CASE-WITH-SOME-SPACES"
+    assert to_shouty_kebab_case("kebab-case") == "KEBAB-CASE"
+    assert to_shouty_kebab_case("SHOUTY_SNAKE_CASE") == "SHOUTY-SNAKE-CASE"
+    assert to_shouty_kebab_case("snake_case") == "SNAKE-CASE"
+    assert to_shouty_kebab_case("this-contains_ ALLKinds OfWord_Boundaries") == "THIS-CONTAINS-ALL-KINDS-OF-WORD-BOUNDARIES"
+    assert to_shouty_kebab_case("XΣXΣ baﬄe") == "XΣXΣ-BAFFLE"
+    assert to_shouty_kebab_case("XMLHttpRequest") == "XML-HTTP-REQUEST"
+    assert to_shouty_kebab_case("SHOUTY-KEBAB-CASE") == "SHOUTY-KEBAB-CASE"
+    assert to_shouty_kebab_case("We are going to inherit the earth.") == "WE-ARE-GOING-TO-INHERIT-THE-EARTH"
+}
+
+// ---------------------------------------------------------------------------
+// 5. Upstream `heck 0.5.0` `upper_camel.rs` (all 10 tests + doc + pascal alias)
+// ---------------------------------------------------------------------------
+
+test "upstream_upper_camel_all_cases" {
+    assert to_upper_camel_case("CamelCase") == "CamelCase"
+    assert to_upper_camel_case("This is Human case.") == "ThisIsHumanCase"
+    assert to_upper_camel_case("MixedUP_CamelCase, with some Spaces") == "MixedUpCamelCaseWithSomeSpaces"
+    assert to_upper_camel_case("mixed_up_ snake_case, with some _spaces") == "MixedUpSnakeCaseWithSomeSpaces"
+    assert to_upper_camel_case("kebab-case") == "KebabCase"
+    assert to_upper_camel_case("SHOUTY_SNAKE_CASE") == "ShoutySnakeCase"
+    assert to_upper_camel_case("snake_case") == "SnakeCase"
+    assert to_upper_camel_case("this-contains_ ALLKinds OfWord_Boundaries") == "ThisContainsAllKindsOfWordBoundaries"
+    assert to_upper_camel_case("XΣXΣ baﬄe") == "XσxςBaﬄe"
+    assert to_upper_camel_case("XMLHttpRequest") == "XmlHttpRequest"
+    assert to_upper_camel_case("We are not in the least afraid of ruins.") == "WeAreNotInTheLeastAfraidOfRuins"
+}
+
+test "upstream_pascal_alias" {
+    assert to_pascal_case("xml_http_request") == "XmlHttpRequest"
+    assert to_pascal_case("XΣXΣ baﬄe") == "XσxςBaﬄe"
+    let buf: [u8; 64] = [0u8; 64]
+    let n: u64 = to_pascal_case_into("hello_world", mut buf)?
+    assert std.bytes.eq(buf[0u64..n], "HelloWorld")
+    assert CaseKind.pascal() == .UpperCamel
+}
+
+// ---------------------------------------------------------------------------
+// 6. Upstream `heck 0.5.0` `lower_camel.rs` (all 10 tests + doc)
+// ---------------------------------------------------------------------------
+
+test "upstream_lower_camel_all_cases" {
+    assert to_lower_camel_case("CamelCase") == "camelCase"
+    assert to_lower_camel_case("This is Human case.") == "thisIsHumanCase"
+    assert to_lower_camel_case("MixedUP CamelCase, with some Spaces") == "mixedUpCamelCaseWithSomeSpaces"
+    assert to_lower_camel_case("mixed_up_ snake_case, with some _spaces") == "mixedUpSnakeCaseWithSomeSpaces"
+    assert to_lower_camel_case("kebab-case") == "kebabCase"
+    assert to_lower_camel_case("SHOUTY_SNAKE_CASE") == "shoutySnakeCase"
+    assert to_lower_camel_case("snake_case") == "snakeCase"
+    assert to_lower_camel_case("this-contains_ ALLKinds OfWord_Boundaries") == "thisContainsAllKindsOfWordBoundaries"
+    assert to_lower_camel_case("XΣXΣ baﬄe") == "xσxςBaﬄe"
+    assert to_lower_camel_case("XMLHttpRequest") == "xmlHttpRequest"
+    assert to_lower_camel_case("It is we who built these palaces and cities.") == "itIsWeWhoBuiltThesePalacesAndCities"
+}
+
+// ---------------------------------------------------------------------------
+// 7. Upstream `heck 0.5.0` `title.rs` (all 10 tests + doc)
+// ---------------------------------------------------------------------------
+
+test "upstream_title_all_cases" {
+    assert to_title_case("CamelCase") == "Camel Case"
+    assert to_title_case("This is Human case.") == "This Is Human Case"
+    assert to_title_case("MixedUP CamelCase, with some Spaces") == "Mixed Up Camel Case With Some Spaces"
+    assert to_title_case("mixed_up_ snake_case, with some _spaces") == "Mixed Up Snake Case With Some Spaces"
+    assert to_title_case("kebab-case") == "Kebab Case"
+    assert to_title_case("SHOUTY_SNAKE_CASE") == "Shouty Snake Case"
+    assert to_title_case("snake_case") == "Snake Case"
+    assert to_title_case("this-contains_ ALLKinds OfWord_Boundaries") == "This Contains All Kinds Of Word Boundaries"
+    assert to_title_case("XΣXΣ baﬄe") == "Xσxς Baﬄe"
+    assert to_title_case("XMLHttpRequest") == "Xml Http Request"
+    assert to_title_case("We have always lived in slums and holes in the wall.") == "We Have Always Lived In Slums And Holes In The Wall"
+}
+
+// ---------------------------------------------------------------------------
+// 8. Upstream `heck 0.5.0` `train.rs` (all 24 tests + doc)
+// ---------------------------------------------------------------------------
+
+test "upstream_train_core_cases" {
+    assert to_train_case("CamelCase") == "Camel-Case"
+    assert to_train_case("This is Human case.") == "This-Is-Human-Case"
+    assert to_train_case("MixedUP CamelCase, with some Spaces") == "Mixed-Up-Camel-Case-With-Some-Spaces"
+    assert to_train_case("mixed_up_ snake_case with some _spaces") == "Mixed-Up-Snake-Case-With-Some-Spaces"
+    assert to_train_case("kebab-case") == "Kebab-Case"
+    assert to_train_case("SHOUTY_SNAKE_CASE") == "Shouty-Snake-Case"
+    assert to_train_case("snake_case") == "Snake-Case"
+    assert to_train_case("this-contains_ ALLKinds OfWord_Boundaries") == "This-Contains-All-Kinds-Of-Word-Boundaries"
+    assert to_train_case("XΣXΣ baﬄe") == "Xσxς-Baﬄe"
+    assert to_train_case("XMLHttpRequest") == "Xml-Http-Request"
+    assert to_train_case("We are going to inherit the earth.") == "We-Are-Going-To-Inherit-The-Earth"
+}
+
+test "upstream_train_digits_and_acronyms" {
+    assert to_train_case("FIELD_NAME11") == "Field-Name11"
+    assert to_train_case("99BOTTLES") == "99bottles"
+    assert to_train_case("FieldNamE11") == "Field-Nam-E11"
+    assert to_train_case("abc123def456") == "Abc123def456"
+    assert to_train_case("abc123DEF456") == "Abc123-Def456"
+    assert to_train_case("abc123Def456") == "Abc123-Def456"
+    assert to_train_case("abc123DEf456") == "Abc123-D-Ef456"
+    assert to_train_case("ABC123def456") == "Abc123def456"
+    assert to_train_case("ABC123DEF456") == "Abc123def456"
+    assert to_train_case("ABC123Def456") == "Abc123-Def456"
+    assert to_train_case("ABC123DEf456") == "Abc123d-Ef456"
+    assert to_train_case("ABC123dEEf456FOO") == "Abc123d-E-Ef456-Foo"
+    assert to_train_case("abcDEF") == "Abc-Def"
+    assert to_train_case("ABcDE") == "A-Bc-De"
+}
+
+// ---------------------------------------------------------------------------
+// 9. Empty, Separator-Only, Punctuation & Boundary Folding
+// ---------------------------------------------------------------------------
+
+test "empty_and_separator_only_inputs" {
+    let inputs: [str; 8] = ["", " ", "   \t\n\r  ", "___", "---", "...:::...", "!@#$$%^&*()", "🚀🎉✨"]
+    let i: u64 = 0u64
+    while i < 8u64 {
+        let s: str = inputs[i]
+        assert to_snake_case(s) == ""
+        assert to_shouty_snake_case(s) == ""
+        assert to_kebab_case(s) == ""
+        assert to_shouty_kebab_case(s) == ""
+        assert to_upper_camel_case(s) == ""
+        assert to_lower_camel_case(s) == ""
+        assert to_title_case(s) == ""
+        assert to_train_case(s) == ""
+        assert word_count(s) == 0u64
+        i += 1u64
+    }
+}
+
+test "single_character_and_short_ascii_boundaries" {
+    assert to_snake_case("a") == "a"
+    assert to_snake_case("A") == "a"
+    assert to_snake_case("0") == "0"
+    assert to_upper_camel_case("a") == "A"
+    assert to_lower_camel_case("A") == "a"
+    assert to_shouty_snake_case("a") == "A"
+
+    assert to_snake_case("aB") == "a_b"
+    assert to_kebab_case("aB") == "a-b"
+    assert to_upper_camel_case("aB") == "AB"
+    assert to_lower_camel_case("aB") == "aB"
+    assert to_title_case("aB") == "A B"
+    assert to_train_case("aB") == "A-B"
+
+    assert to_snake_case("ABc") == "a_bc"
+    assert to_lower_camel_case("ABc") == "aBc"
+    assert to_upper_camel_case("ABc") == "ABc"
+    assert to_snake_case("AAbC") == "a_ab_c"
+    assert to_snake_case("AA1b") == "aa1b"
+    assert to_snake_case("a1B") == "a1_b"
+    assert to_snake_case("A1B") == "a1b"
+    assert to_snake_case("A1Bc") == "a1_bc"
+}
+
+test "leading_trailing_multiple_separators_and_paths" {
+    assert to_snake_case("___hello___world___") == "hello_world"
+    assert to_kebab_case("---foo---bar---") == "foo-bar"
+    assert to_upper_camel_case("...api/v2/users/{user_id}...") == "ApiV2UsersUserId"
+    assert to_lower_camel_case("std::collections::HashMap") == "stdCollectionsHashMap"
+    assert to_shouty_snake_case("Content-Type: application/json") == "CONTENT_TYPE_APPLICATION_JSON"
+    assert to_train_case("x-forwarded-for") == "X-Forwarded-For"
+    assert to_title_case("🚀launch_rocket🎉now!") == "Launch Rocket Now"
+}
+
+// ---------------------------------------------------------------------------
+// 10. Realistic Engineering Identifiers (Acronyms, Versions, Digits)
+// ---------------------------------------------------------------------------
+
+test "realistic_api_sql_cli_identifiers" {
+    // Leading digits keep WordMode::Boundary until first cased letter, matching heck 0.5.0 ("99BOTTLES" => "99bottles")
+    assert to_snake_case("2DArray") == "2d_array"
+    assert to_upper_camel_case("2DArray") == "2dArray"
+    assert to_lower_camel_case("2DArray") == "2dArray"
+    assert to_kebab_case("2DArray") == "2d-array"
+
+    assert to_snake_case("v2Beta1") == "v2_beta1"
+    assert to_shouty_snake_case("v2Beta1") == "V2_BETA1"
+    assert to_train_case("v2Beta1") == "V2-Beta1"
+
+    assert to_snake_case("HTTP2ServerConfig") == "http2_server_config"
+    assert to_lower_camel_case("HTTP2ServerConfig") == "http2ServerConfig"
+    assert to_upper_camel_case("HTTP2ServerConfig") == "Http2ServerConfig"
+    assert to_title_case("HTTP2ServerConfig") == "Http2 Server Config"
+
+    assert to_snake_case("getOAuth2AccessToken") == "get_o_auth2_access_token"
+    assert to_kebab_case("sha256Hash128Bit") == "sha256-hash128-bit"
+    assert to_snake_case("IPv4Address") == "i_pv4_address"
+    assert to_snake_case("UTF8Decoder") == "utf8_decoder"
+    assert to_snake_case("APIv2Endpoint") == "ap_iv2_endpoint"
+}
+
+// ---------------------------------------------------------------------------
+// 11. Unicode Latin, German Sharp S, Turkish I, Greek, Cyrillic, Ligatures
+// ---------------------------------------------------------------------------
+
+test "unicode_latin_accents" {
+    assert to_snake_case("caféCrème") == "café_crème"
+    assert to_shouty_snake_case("caféCrème") == "CAFÉ_CRÈME"
+    assert to_upper_camel_case("café_crème") == "CaféCrème"
+    assert to_lower_camel_case("CaféCrème") == "caféCrème"
+    assert to_kebab_case("überAlles") == "über-alles"
+    assert to_shouty_kebab_case("überAlles") == "ÜBER-ALLES"
+    assert to_title_case("naïve_approach") == "Naïve Approach"
+    assert to_train_case("sãoPauloCity") == "São-Paulo-City"
+    assert to_snake_case("ŁódźCity") == "łódź_city"
+    assert to_shouty_snake_case("ŁódźCity") == "ŁÓDŹ_CITY"
+}
+
+test "unicode_german_sharp_s_special_casing" {
+    // ß (U+00DF) is Lowercase, to_uppercase() -> "SS" (2 bytes); ẞ (U+1E9E) is Uppercase, to_lowercase() -> "ß"
+    assert to_snake_case("straßeName") == "straße_name"
+    assert to_shouty_snake_case("straßeName") == "STRASSE_NAME"
+    assert to_shouty_kebab_case("große_straße") == "GROSSE-STRASSE"
+    assert to_snake_case("GROẞE_STRAẞE") == "große_straße"
+    assert to_upper_camel_case("ßa_bc") == "SSaBc"
+    assert to_title_case("ßa bc") == "SSa Bc"
+    assert to_lower_camel_case("foo_ßa") == "fooSSa"
+    assert_into_eq(.ShoutySnake, "straßeName", "STRASSE_NAME")
+    assert_into_eq(.UpperCamel, "ßa_bc", "SSaBc")
+}
+
+test "unicode_turkish_dotted_i_special_casing" {
+    // İ (U+0130) is Uppercase; to_lowercase() -> "i\u{0307}" (3 UTF-8 bytes)
+    assert to_snake_case("İstanbulCity") == "i\u{0307}stanbul_city"
+    assert to_kebab_case("İ") == "i\u{0307}"
+    assert to_upper_camel_case("İSTANBUL") == "İ\u{0073}tanbul"
+    assert to_shouty_snake_case("İstanbulCity") == "İSTANBUL_CITY"
+    assert_into_eq(.Snake, "İstanbulCity", "i\u{0307}stanbul_city")
+    // Dotless ı (U+0131) is Lowercase; to_uppercase() -> 'I' (1 byte)
+    assert to_shouty_snake_case("kırmızı_elma") == "KIRMIZI_ELMA"
+    assert to_upper_camel_case("ı_test") == "ITest"
+}
+
+test "unicode_greek_final_sigma_and_polytonic" {
+    // Single 'Σ': lowercase -> 'ς', capitalize -> 'Σ', uppercase -> 'Σ'
+    assert to_snake_case("Σ") == "ς"
+    assert to_kebab_case("Σ") == "ς"
+    assert to_upper_camel_case("Σ") == "Σ"
+    assert to_lower_camel_case("Σ") == "ς"
+    assert to_title_case("Σ") == "Σ"
+    assert to_shouty_snake_case("Σ") == "Σ"
+
+    // Two 'ΣΣ': lowercase -> "σς", capitalize -> "Σς"
+    assert to_snake_case("ΣΣ") == "σς"
+    assert to_upper_camel_case("ΣΣ") == "Σς"
+    assert to_title_case("ΟΔΥΣΣΕΥΣ ΣΣ") == "Οδυσσευς Σς"
+    assert to_snake_case("ΟΔΥΣΣΕΥΣ_ΑΒΓ") == "οδυσσευς_αβγ"
+
+    // Polytonic Greek SpecialCasing: ΐ (U+0390) -> U+0399 U+0308 U+0301 (3 scalars, 6 bytes)
+    assert to_shouty_snake_case("ΐ") == "\u{0399}\u{0308}\u{0301}"
+    assert_into_eq(.ShoutySnake, "ΐ", "\u{0399}\u{0308}\u{0301}")
+}
+
+test "unicode_cyrillic_and_mixed_scripts" {
+    assert to_snake_case("ПриветМир") == "привет_мир"
+    assert to_shouty_snake_case("ПриветМир") == "ПРИВЕТ_МИР"
+    assert to_kebab_case("ПриветМир") == "привет-мир"
+    assert to_upper_camel_case("привет_мир") == "ПриветМир"
+    assert to_lower_camel_case("ПриветМир") == "приветМир"
+    assert to_title_case("привет_мир") == "Привет Мир"
+    assert to_train_case("приветМир") == "Привет-Мир"
+    assert to_snake_case("КИРИЛЛИЦА_Тест123") == "кириллица_тест123"
+    assert to_snake_case("HTTPЗапросV2") == "http_запрос_v2"
+}
+
+test "unicode_ligatures_titlecase_and_other_cased" {
+    // Latin ligatures U+FB00..U+FB06 (SpecialCasing multi-char uppercase)
+    assert to_shouty_snake_case("ﬀ ﬁ ﬂ ﬃ ﬄ ﬅ ﬆ") == "FF_FI_FL_FFI_FFL_ST_ST"
+    assert to_upper_camel_case("ﬁle_ﬂag_ﬃ_ﬄ") == "FIleFLagFFIFFL"
+    assert to_snake_case("baﬄeCase") == "baﬄe_case"
+    assert_into_eq(.ShoutySnake, "ﬀ ﬁ ﬂ ﬃ ﬄ ﬅ ﬆ", "FF_FI_FL_FFI_FFL_ST_ST")
+
+    // Armenian ligature U+0587 (և) -> U+0535 U+0552
+    assert to_shouty_snake_case("և") == "\u{0535}\u{0552}"
+
+    // Titlecase U+01C5 (ǅ): uncased alnum (not Lower, not Upper), lower -> ǆ, upper -> Ǆ
+    assert to_snake_case("ǅa") == "ǆa"
+    assert to_upper_camel_case("ǅa") == "Ǆa"
+    assert to_shouty_snake_case("ǅa") == "ǄA"
+
+    // Circled letters (Other_Uppercase / Other_Lowercase): Ⓐ (U+24B6) / ⓐ (U+24D0)
+    assert to_snake_case("ⓐⒶ") == "ⓐ_ⓐ"
+    assert to_shouty_snake_case("ⓐⒶ") == "Ⓐ_Ⓐ"
+}
+
+// ---------------------------------------------------------------------------
+// 12. CaseKind Metadata & Method Dispatch
+// ---------------------------------------------------------------------------
+
+test "case_kind_metadata_and_methods" {
+    assert CaseKind.Snake.name() == "snake_case"
+    assert CaseKind.ShoutySnake.name() == "SHOUTY_SNAKE_CASE"
+    assert CaseKind.Kebab.name() == "kebab-case"
+    assert CaseKind.ShoutyKebab.name() == "SHOUTY-KEBAB-CASE"
+    assert CaseKind.UpperCamel.name() == "UpperCamelCase"
+    assert CaseKind.LowerCamel.name() == "lowerCamelCase"
+    assert CaseKind.Title.name() == "Title Case"
+    assert CaseKind.Train.name() == "Train-Case"
+
+    assert CaseKind.Snake.separator() == .Some(0x5Fu8)
+    assert CaseKind.ShoutySnake.separator() == .Some(0x5Fu8)
+    assert CaseKind.Kebab.separator() == .Some(0x2Du8)
+    assert CaseKind.ShoutyKebab.separator() == .Some(0x2Du8)
+    assert CaseKind.UpperCamel.separator() == .None
+    assert CaseKind.LowerCamel.separator() == .None
+    assert CaseKind.Title.separator() == .Some(0x20u8)
+    assert CaseKind.Train.separator() == .Some(0x2Du8)
+
+    assert CaseKind.Snake.convert("XMLHttpRequest") == "xml_http_request"
+    assert CaseKind.Train.converted_len("XMLHttpRequest") == 16u64
+    let buf: [u8; 32] = [0u8; 32]
+    let n: u64 = CaseKind.Train.convert_into("XMLHttpRequest", mut buf)?
+    assert std.bytes.eq(buf[0u64..n], "Xml-Http-Request")
+}
+
+// ---------------------------------------------------------------------------
+// 13. WordIter, next_word_span, words_views, split_words, word_count
+// ---------------------------------------------------------------------------
+
+test "word_iter_and_span_segmentation_exact" {
+    let s: str = "XMLHttpRequest_v2Beta1"
+    let vs: Vec<view str> = words_views(s)
+    assert vs.len() == 5u64
+    assert vs[0u64] == "XML"
+    assert vs[1u64] == "Http"
+    assert vs[2u64] == "Request"
+    assert vs[3u64] == "v2"
+    assert vs[4u64] == "Beta1"
+    assert word_count(s) == 5u64
+
+    let owned: Vec<str> = split_words("ABC123dEEf456FOO")
+    assert owned.len() == 4u64
+    assert owned[0u64] == "ABC123d"
+    assert owned[1u64] == "E"
+    assert owned[2u64] == "Ef456"
+    assert owned[3u64] == "FOO"
+}
+
+test "word_iter_for_loop_and_next_view" {
+    let s: str = "  XΣXΣ  baﬄe--ПриветМир! "
+    let count: u64 = 0u64
+    for span: WordSpan in words(s) {
+        assert !span.is_empty()
+        assert span.len() > 0u64
+        count += 1u64
+    }
+    assert count == 4u64
+
+    let it: WordIter = words(s)
+    assert it.next_view() == .Some("XΣXΣ")
+    assert it.next_view() == .Some("baﬄe")
+    assert it.next_view() == .Some("Привет")
+    assert it.next_view() == .Some("Мир")
+    assert it.next_view() == .None
+    assert it.next_span() == .None
+}
+
+// ---------------------------------------------------------------------------
+// 14. Zero-Alloc `*_into`, Tight Buffers, Long Strings & Invalid UTF-8
+// ---------------------------------------------------------------------------
+
+test "into_all_8_cases_exact_parity" {
+    let sample: str = "XMLHttpRequest_v2Beta1"
+    assert_into_eq(.Snake, sample, "xml_http_request_v2_beta1")
+    assert_into_eq(.ShoutySnake, sample, "XML_HTTP_REQUEST_V2_BETA1")
+    assert_into_eq(.Kebab, sample, "xml-http-request-v2-beta1")
+    assert_into_eq(.ShoutyKebab, sample, "XML-HTTP-REQUEST-V2-BETA1")
+    assert_into_eq(.UpperCamel, sample, "XmlHttpRequestV2Beta1")
+    assert_into_eq(.LowerCamel, sample, "xmlHttpRequestV2Beta1")
+    assert_into_eq(.Title, sample, "Xml Http Request V2 Beta1")
+    assert_into_eq(.Train, sample, "Xml-Http-Request-V2-Beta1")
+
+    // Also test direct wrapper functions
+    let buf: [u8; 64] = [0u8; 64]
+    assert to_snake_case_into(sample, mut buf)? == 25u64
+    assert to_shouty_snake_case_into(sample, mut buf)? == 25u64
+    assert to_kebab_case_into(sample, mut buf)? == 25u64
+    assert to_shouty_kebab_case_into(sample, mut buf)? == 25u64
+    assert to_upper_camel_case_into(sample, mut buf)? == 21u64
+    assert to_lower_camel_case_into(sample, mut buf)? == 21u64
+    assert to_title_case_into(sample, mut buf)? == 25u64
+    assert to_train_case_into(sample, mut buf)? == 25u64
+}
+
+test "tight_buffer_exact_fit_and_buffer_too_small" {
+    // Tight buffer where out.len() < 2 * input.len() and 1 byte too small
+    let tight: [u8; 10] = [0u8; 10]
+    let r: Result<u64, CaseError> = try to_snake_case_into("___hello___world___", mut tight)
+    assert r == .Err(CaseError { kind: .BufferTooSmall, capacity: 10u64 })
+}
+
+test "tight_buffer_exact_fit_succeeds_and_one_less_fails" {
+    let exact: [u8; 11] = [0u8; 11]
+    let n: u64 = to_snake_case_into("___hello___world___", mut exact)?
+    assert n == 11u64
+    assert std.bytes.eq(exact[0u64..n], "hello_world")
+
+    // Empty output into 0-byte buffer must succeed
+    let empty: [u8; 0] = []
+    assert to_snake_case_into("", mut empty)? == 0u64
+    assert to_snake_case_into("___", mut empty)? == 0u64
+    assert (try to_snake_case_into("a", mut empty)).is_err()
+
+    // Multi-char expansion (ß -> SS, ﬄ -> FFL) tight buffer check
+    let small3: [u8; 3] = [0u8; 3]
+    assert to_shouty_snake_case_into("ﬄ", mut small3)? == 3u64
+    assert std.bytes.eq(small3[0u64..3u64], "FFL")
+    let small2: [u8; 2] = [0u8; 2]
+    assert (try to_shouty_snake_case_into("ﬄ", mut small2)).is_err()
+}
+
+test "long_inputs_above_stack_scratch_threshold" {
+    // > 80 bytes: exercises exact converted_len heap sizing path in convert()
+    let long_s: str = "httpServerConnectionPoolTimeoutMillis_maxIdleConnectionsPerHost_retryBackoffFactorV2_enableTls13Handshake"
+    assert long_s.len() > 80u64
+    let sn: str = to_snake_case(long_s)
+    assert sn == "http_server_connection_pool_timeout_millis_max_idle_connections_per_host_retry_backoff_factor_v2_enable_tls13_handshake"
+    assert sn.len() == converted_len(.Snake, long_s)
+
+    let uc: str = to_upper_camel_case(long_s)
+    assert uc == "HttpServerConnectionPoolTimeoutMillisMaxIdleConnectionsPerHostRetryBackoffFactorV2EnableTls13Handshake"
+    assert uc.len() == converted_len(.UpperCamel, long_s)
+
+    // Long Unicode with 3x SpecialCasing expansion: 30x "ﬄ" = 90 UTF-8 bytes -> 90 ASCII bytes
+    let ligs: str = "ﬄﬄﬄﬄﬄﬄﬄﬄﬄﬄﬄﬄﬄﬄﬄﬄﬄﬄﬄﬄﬄﬄﬄﬄﬄﬄﬄﬄﬄﬄ"
+    let up: str = to_shouty_snake_case(ligs)
+    assert up.len() == 90u64
+    assert converted_len(.ShoutySnake, ligs) == 90u64
+
+    // Long separator-only string (> 80 bytes) -> ""
+    let seps: str = "________________________________________________________________________________________"
+    assert to_snake_case(seps) == ""
+}
+
+test "invalid_utf8_bytes_lossy_no_trap" {
+    // Stray continuation 0x80, invalid lead 0xFF, overlong 0xC0 0xAF, truncated 0xE2 0x82
+    let raw: [u8; 16] = [
+        0x66u8, 0x6Fu8, 0x6Fu8, // "foo"
+        0xFFu8, 0x80u8,         // invalid bytes -> treated as separators (U+FFFD)
+        0x42u8, 0x61u8, 0x72u8, // "Bar"
+        0xC0u8, 0xAFu8,         // overlong '/' -> separators
+        0xE2u8, 0x82u8,         // truncated 3-byte -> separators
+        0x42u8, 0x61u8, 0x7Au8, // "Baz"
+        0xF5u8,                 // invalid lead -> separator
+    ]
+    let out: [u8; 32] = [0u8; 32]
+    let n: u64 = to_snake_case_into(raw, mut out)?
+    assert std.bytes.eq(out[0u64..n], "foo_bar_baz")
+    std.bytes.validate_utf8(out[0u64..n])?
+}
+
+// ---------------------------------------------------------------------------
+// 15. Granular Edge-Case & Regression Matrix (Acronyms, Unicode, Scripts)
+// ---------------------------------------------------------------------------
+
+test "edge_single_uppercase_and_lowercase_permutations" {
+    assert to_snake_case("aA") == "a_a"
+    assert to_snake_case("Aa") == "aa"
+    assert to_snake_case("AA") == "aa"
+    assert to_snake_case("aa") == "aa"
+    assert to_snake_case("aAa") == "a_aa"
+    assert to_snake_case("AAa") == "a_aa"
+    assert to_snake_case("AaA") == "aa_a"
+    assert to_snake_case("aAA") == "a_aa"
+    assert to_snake_case("AaAa") == "aa_aa"
+    assert to_snake_case("AAaa") == "a_aaa"
+    assert to_snake_case("aAAa") == "a_a_aa"
+    assert to_snake_case("AAAa") == "aa_aa"
+}
+
+test "edge_digits_mixed_with_boundaries" {
+    assert to_snake_case("123") == "123"
+    assert to_upper_camel_case("123") == "123"
+    assert to_lower_camel_case("123") == "123"
+    assert to_shouty_snake_case("123") == "123"
+    assert to_snake_case("123abc") == "123abc"
+    assert to_snake_case("123ABC") == "123abc"
+    assert to_snake_case("123Abc") == "123abc"
+    assert to_snake_case("123ABc") == "123a_bc"
+    assert to_snake_case("abc123") == "abc123"
+    assert to_snake_case("ABC123") == "abc123"
+    assert to_snake_case("Abc123") == "abc123"
+    assert to_snake_case("1a2B3c4D") == "1a2_b3c4_d"
+    assert to_train_case("123Abc456DEF") == "123abc456-Def"
+}
+
+test "edge_all_ascii_control_and_punctuation_as_separators" {
+    assert to_snake_case("a\u{0000}b\u{0001}c\t\n\r d") == "a_b_c_d"
+    assert to_kebab_case("a!b@c#d$$e%f^g&h*i(j)k") == "a-b-c-d-e-f-g-h-i-j-k"
+    assert to_upper_camel_case("a+b=c[d]e{f}g|h\\i;j:k'l\"m") == "ABCDEFGHIJKLM"
+    assert to_lower_camel_case("a,b.c<d>e/f?g~h`i") == "aBCDEFGHI"
+}
+
+test "edge_unicode_whitespace_and_punctuation_separators" {
+    // NBSP (U+00A0), EM SPACE (U+2003), IDEOGRAPHIC SPACE (U+3000), EM DASH (U+2014), GUILLEMETS
+    assert to_snake_case("hello\u{00A0}world\u{2003}foo\u{3000}bar") == "hello_world_foo_bar"
+    assert to_kebab_case("«alpha»—«beta»·«gamma»") == "alpha-beta-gamma"
+    assert to_title_case("hello…world") == "Hello World"
+}
+
+test "edge_latin_extended_diacritics_and_polish_nordic" {
+    assert to_snake_case("ÅngströmUnit") == "ångström_unit"
+    assert to_shouty_snake_case("ÅngströmUnit") == "ÅNGSTRÖM_UNIT"
+    assert to_upper_camel_case("ångström_unit") == "ÅngströmUnit"
+    assert to_kebab_case("ÆtherŒuvre") == "æther-œuvre"
+    assert to_shouty_kebab_case("æther-œuvre") == "ÆTHER-ŒUVRE"
+    assert to_snake_case("ÞórÐur") == "þór_ður"
+    assert to_shouty_snake_case("þór_ður") == "ÞÓR_ÐUR"
+}
+
+test "edge_german_sharp_s_in_all_8_casings" {
+    let s: str = "GroßeStraße"
+    assert to_snake_case(s) == "große_straße"
+    assert to_shouty_snake_case(s) == "GROSSE_STRASSE"
+    assert to_kebab_case(s) == "große-straße"
+    assert to_shouty_kebab_case(s) == "GROSSE-STRASSE"
+    assert to_upper_camel_case(s) == "GroßeStraße"
+    assert to_lower_camel_case(s) == "großeStraße"
+    assert to_title_case(s) == "Große Straße"
+    assert to_train_case(s) == "Große-Straße"
+}
+
+test "edge_greek_sigma_positions_all_8_casings" {
+    // Non-final Σ -> σ, final Σ -> ς
+    assert to_snake_case("ΣΑΜΟΣ") == "σαμος"
+    assert to_kebab_case("ΣΑΜΟΣ_ΝΗΣΟΣ") == "σαμος-νησος"
+    assert to_upper_camel_case("ΣΑΜΟΣ_ΝΗΣΟΣ") == "ΣαμοςΝησος"
+    assert to_lower_camel_case("ΣΑΜΟΣ_ΝΗΣΟΣ") == "σαμοςΝησος"
+    assert to_title_case("ΣΑΜΟΣ_ΝΗΣΟΣ") == "Σαμος Νησος"
+    assert to_train_case("ΣΑΜΟΣ_ΝΗΣΟΣ") == "Σαμος-Νησος"
+    assert to_shouty_snake_case("σαμος_νησος") == "ΣΑΜΟΣ_ΝΗΣΟΣ"
+    assert to_shouty_kebab_case("σαμος_νησος") == "ΣΑΜΟΣ-ΝΗΣΟΣ"
+}
+
+test "edge_greek_polytonic_special_casing" {
+    // ᾀ (U+1F80) -> U+1F08 U+0399, ᾈ (U+1F88, Titlecase) -> U+1F08 U+0399
+    assert to_shouty_snake_case("\u{1F80}") == "\u{1F08}\u{0399}"
+    assert to_shouty_snake_case("\u{1F88}") == "\u{1F08}\u{0399}"
+    assert to_snake_case("\u{1F88}") == "\u{1F80}"
+    // ΰ (U+03B0) -> U+03A5 U+0308 U+0301
+    assert to_shouty_snake_case("\u{03B0}") == "\u{03A5}\u{0308}\u{0301}"
+    // ẖ (U+1E96) -> H + U+0331
+    assert to_shouty_snake_case("\u{1E96}") == "H\u{0331}"
+    // ŉ (U+0149) -> U+02BC + N
+    assert to_shouty_snake_case("\u{0149}") == "\u{02BC}N"
+    // ǰ (U+01F0) -> J + U+030C
+    assert to_shouty_snake_case("\u{01F0}") == "J\u{030C}"
+}
+
+test "edge_cjk_hangul_hebrew_thai_devanagari" {
+    // Non-cased scripts preserve words and split on punctuation/spaces
+    assert to_snake_case("日本語_テスト") == "日本語_テスト"
+    assert to_kebab_case("한국어 테스트") == "한국어-테스트"
+    assert to_upper_camel_case("שלום עולם") == "שלוםעולם"
+    assert to_title_case("hello 世界 test") == "Hello 世界 Test"
+    assert to_snake_case("hello世界Test") == "hello世界_test"
+    assert to_snake_case("HELLO世界Test") == "hello世界_test"
+    assert to_snake_case("HELLO世界test") == "hello世界test"
+}
+
+test "edge_unicode_digits_and_superscripts" {
+    // Arabic-Indic digits (U+0660..U+0669) and superscripts (², ³) are Number -> Alnum
+    assert to_snake_case("foo²bar") == "foo²bar"
+    assert to_snake_case("foo²Bar") == "foo²_bar"
+    assert to_snake_case("FOO²Bar") == "foo²_bar"
+    assert to_snake_case("val١٢٣Test") == "val١٢٣_test"
+}
+
+test "edge_smp_4byte_cased_deseret_and_adlam" {
+    // Deseret (U+10400 Capital Long I, U+10428 Small Long I) — 4-byte UTF-8 SMP cased!
+    assert to_snake_case("\u{10428}\u{10400}") == "\u{10428}_\u{10428}"
+    assert to_shouty_snake_case("\u{10428}\u{10400}") == "\u{10400}_\u{10400}"
+    assert to_upper_camel_case("\u{10428}_\u{10428}") == "\u{10400}\u{10400}"
+    // Osage (U+104B0 Capital A, U+104D8 Small A)
+    assert to_snake_case("\u{104D8}\u{104B0}") == "\u{104D8}_\u{104D8}"
+    assert to_shouty_snake_case("\u{104D8}\u{104B0}") == "\u{104B0}_\u{104B0}"
+}
+
+test "edge_word_span_helper_methods" {
+    let sp: WordSpan = WordSpan { start: 4u64, end: 10u64 }
+    assert sp.len() == 6u64
+    assert !sp.is_empty()
+    let empty_sp: WordSpan = WordSpan { start: 5u64, end: 5u64 }
+    assert empty_sp.len() == 0u64
+    assert empty_sp.is_empty()
+}
+
+test "edge_next_word_span_direct_cursor_stepping" {
+    let input: [u8] = "  HTTP2_Server--Config! "
+    let cur: u64 = 0u64
+    let s1: Option<WordSpan> = next_word_span(input, mut cur)
+    assert s1 == .Some(WordSpan { start: 2u64, end: 7u64 })
+    let s2: Option<WordSpan> = next_word_span(input, mut cur)
+    assert s2 == .Some(WordSpan { start: 8u64, end: 14u64 })
+    let s3: Option<WordSpan> = next_word_span(input, mut cur)
+    assert s3 == .Some(WordSpan { start: 16u64, end: 22u64 })
+    let s4: Option<WordSpan> = next_word_span(input, mut cur)
+    assert s4 == .None
+    assert cur == input.len()
+}
+
+test "edge_case_error_on_every_buffer_prefix_unicode" {
+    // Verify exact BufferTooSmall at EVERY capacity 0..need for multi-byte & expanding input
+    let s: str = "XΣXΣ_baﬄe_ß_İ"
+    let kinds: [CaseKind; 4] = [.Snake, .ShoutySnake, .UpperCamel, .Train]
+    let ki: u64 = 0u64
+    while ki < 4u64 {
+        let k: CaseKind = kinds[ki]
+        let need: u64 = converted_len(k, s)
+        let buf: [u8; 64] = [0u8; 64]
+        let cap: u64 = 0u64
+        while cap < need {
+            let res: Result<u64, CaseError> = try convert_into(k, s, mut buf[0u64..cap])
+            assert res == .Err(CaseError { kind: .BufferTooSmall, capacity: cap })
+            cap += 1u64
+        }
+        let ok_n: u64 = convert_into(k, s, mut buf[0u64..need])?
+        assert ok_n == need
+        assert std.bytes.eq(buf[0u64..ok_n], convert(k, s))
+        ki += 1u64
+    }
+}
+
+test "edge_ascii_prefix_followed_by_unicode_fallback" {
+    // ASCII prefix writes into out, then hits non-ASCII byte and restarts cleanly in Unicode path
+    let s: str = "very_long_ascii_prefix_before_café_straße_Σ"
+    assert_into_eq(.Snake, s, "very_long_ascii_prefix_before_café_straße_ς")
+    assert_into_eq(.ShoutySnake, s, "VERY_LONG_ASCII_PREFIX_BEFORE_CAFÉ_STRASSE_Σ")
+    assert_into_eq(.UpperCamel, s, "VeryLongAsciiPrefixBeforeCaféStraßeΣ")
+    assert_into_eq(.LowerCamel, s, "veryLongAsciiPrefixBeforeCaféStraßeΣ")
+    assert_into_eq(.Kebab, s, "very-long-ascii-prefix-before-café-straße-ς")
+    assert_into_eq(.ShoutyKebab, s, "VERY-LONG-ASCII-PREFIX-BEFORE-CAFÉ-STRASSE-Σ")
+    assert_into_eq(.Title, s, "Very Long Ascii Prefix Before Café Straße Σ")
+    assert_into_eq(.Train, s, "Very-Long-Ascii-Prefix-Before-Café-Straße-Σ")
+}
+
+test "edge_idempotency_curated_tricky_inputs" {
+    // Inputs without combining-mark SpecialCasing expansion or single-letter camel collapse
+    let inputs: [str; 7] = [
+        "XMLHttpRequest",
+        "XΣXΣ baﬄe",
+        "ABC123dEEf456FOO",
+        "straßeName",
+        "ПриветМир",
+        "2DArray",
+        "لِنَذْهَبْ إِلَى السِّيْنَمَا",
+    ]
+    let delimited: [CaseKind; 6] = [
+        .Snake, .ShoutySnake, .Kebab, .ShoutyKebab, .Title, .Train,
+    ]
+    let i: u64 = 0u64
+    while i < 7u64 {
+        let j: u64 = 0u64
+        while j < 6u64 {
+            let k: CaseKind = delimited[j]
+            let once: str = convert(k, inputs[i])
+            let twice: str = convert(k, once)
+            assert twice == once
+            j += 1u64
+        }
+        i += 1u64
+    }
+    // Verify exact heck 0.5.0 behavior on İ (combining U+0307 splits on 2nd pass) and single-char camel collapse
+    assert to_snake_case("İstanbulCity") == "i\u{0307}stanbul_city"
+    assert to_snake_case("i\u{0307}stanbul_city") == "i_stanbul_city"
+    assert to_lower_camel_case("0_b_x") == "0BX"
+    assert to_lower_camel_case("0BX") == "0bx"
+}

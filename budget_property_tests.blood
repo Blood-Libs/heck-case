@@ -1,0 +1,430 @@
+/// Zero-allocation `@budget(max_heap_allocs: 0)` proofs, `std.Tape` property
+/// tests (idempotency, `_into` vs `str` parity, `converted_len` exactness,
+/// ASCII fast-path vs Unicode-path equivalence, tight-buffer exactness), and
+/// zero-trap fuzz suites for `heck_case`.
+namespace heck_case
+
+// ---------------------------------------------------------------------------
+// 1. `@budget(max_heap_allocs: 0)` Zero-Allocation Proofs
+// ---------------------------------------------------------------------------
+
+@budget(max_heap_allocs: 0)
+priv fn proof_zero_alloc_ascii_all_cases() -> u64 fails { CaseError } {
+    let out: [u8; 128] = [0u8; 128]
+    let samples: [str; 8] = [
+        "XMLHttpRequest",
+        "HTTP2ServerConfig",
+        "getOAuth2AccessToken",
+        "mixed_up_ snake_case with some _spaces",
+        "ABC123dEEf456FOO",
+        "SHOUTY-KEBAB-CASE",
+        "2DArray",
+        "___",
+    ]
+    let total: u64 = 0u64
+    let i: u64 = 0u64
+    while i < 8u64 {
+        let s: str = samples[i]
+        total += to_snake_case_into(s, mut out)?
+        total += to_snek_case_into(s, mut out)?
+        total += to_shouty_snake_case_into(s, mut out)?
+        total += to_shouty_snek_case_into(s, mut out)?
+        total += to_kebab_case_into(s, mut out)?
+        total += to_shouty_kebab_case_into(s, mut out)?
+        total += to_upper_camel_case_into(s, mut out)?
+        total += to_pascal_case_into(s, mut out)?
+        total += to_lower_camel_case_into(s, mut out)?
+        total += to_title_case_into(s, mut out)?
+        total += to_train_case_into(s, mut out)?
+        i += 1u64
+    }
+    total
+}
+
+@budget(max_heap_allocs: 0)
+priv fn proof_zero_alloc_unicode_all_cases() -> u64 fails { CaseError } {
+    let out: [u8; 128] = [0u8; 128]
+    let samples: [str; 8] = [
+        "XΣXΣ baﬄe",
+        "caféCrème",
+        "überAlles",
+        "straßeName",
+        "İstanbulCity",
+        "ПриветМир",
+        "لِنَذْهَبْ إِلَى السِّيْنَمَا",
+        "ファイルを読み込み",
+    ]
+    let total: u64 = 0u64
+    let i: u64 = 0u64
+    while i < 8u64 {
+        let s: str = samples[i]
+        total += to_snake_case_into(s, mut out)?
+        total += to_shouty_snake_case_into(s, mut out)?
+        total += to_kebab_case_into(s, mut out)?
+        total += to_shouty_kebab_case_into(s, mut out)?
+        total += to_upper_camel_case_into(s, mut out)?
+        total += to_lower_camel_case_into(s, mut out)?
+        total += to_title_case_into(s, mut out)?
+        total += to_train_case_into(s, mut out)?
+        i += 1u64
+    }
+    total
+}
+
+@budget(max_heap_allocs: 0)
+priv fn proof_zero_alloc_tight_error_paths() -> u64 {
+    let tiny: [u8; 4] = [0u8; 4]
+    let errs: u64 = 0u64
+    if (try to_snake_case_into("XMLHttpRequest", mut tiny)).is_err() { errs += 1u64 }
+    if (try to_shouty_snake_case_into("straßeName", mut tiny)).is_err() { errs += 1u64 }
+    if (try to_kebab_case_into("XΣXΣ baﬄe", mut tiny)).is_err() { errs += 1u64 }
+    if (try to_upper_camel_case_into("ПриветМир", mut tiny)).is_err() { errs += 1u64 }
+    if (try to_title_case_into("hello_world", mut tiny)).is_err() { errs += 1u64 }
+    if (try to_train_case_into("hello_world", mut tiny)).is_err() { errs += 1u64 }
+    errs
+}
+
+@budget(max_heap_allocs: 0)
+priv fn proof_zero_alloc_word_iter() -> u64 {
+    let s: str = "XMLHttpRequest_caféCrème_ПриветМир_XΣXΣ"
+    let total_bytes: u64 = 0u64
+    for span: WordSpan in words(s) {
+        total_bytes += span.len()
+    }
+    let it: WordIter = words(s)
+    let views_count: u64 = 0u64
+    while it.next_view() is .Some(w) {
+        assert w.len() > 0u64
+        views_count += 1u64
+    }
+    assert views_count == word_count(s)
+    total_bytes + views_count
+}
+
+@budget(max_heap_allocs: 0)
+priv fn proof_zero_alloc_converted_len_and_dynamic_dispatch() -> u64 fails { CaseError } {
+    let kinds: [CaseKind; 8] = [
+        .Snake, .ShoutySnake, .Kebab, .ShoutyKebab,
+        .UpperCamel, .LowerCamel, .Title, .Train,
+    ]
+    let out: [u8; 128] = [0u8; 128]
+    let acc: u64 = 0u64
+    let i: u64 = 0u64
+    while i < 8u64 {
+        let k: CaseKind = kinds[i]
+        let l1: u64 = converted_len(k, "XMLHttpRequest_v2")
+        let n1: u64 = convert_into(k, "XMLHttpRequest_v2", mut out)?
+        assert l1 == n1
+        let l2: u64 = converted_len(k, "XΣXΣ_baﬄe_straße_İstanbul")
+        let n2: u64 = convert_into(k, "XΣXΣ_baﬄe_straße_İstanbul", mut out)?
+        assert l2 == n2
+        acc += n1 + n2
+        i += 1u64
+    }
+    acc
+}
+
+test "budget_zero_alloc_ascii_all_cases" {
+    assert proof_zero_alloc_ascii_all_cases()? > 500u64
+}
+
+test "budget_zero_alloc_unicode_all_cases" {
+    assert proof_zero_alloc_unicode_all_cases()? > 500u64
+}
+
+test "budget_zero_alloc_tight_error_paths" {
+    assert proof_zero_alloc_tight_error_paths() == 6u64
+}
+
+test "budget_zero_alloc_word_iter" {
+    assert proof_zero_alloc_word_iter() > 40u64
+}
+
+test "budget_zero_alloc_converted_len_and_dynamic_dispatch" {
+    assert proof_zero_alloc_converted_len_and_dynamic_dispatch()? > 200u64
+}
+
+// ---------------------------------------------------------------------------
+// 2. `std.Tape` Property Tests
+// ---------------------------------------------------------------------------
+
+priv fn gen_ascii_ident(mut t: std.Tape) -> str {
+    let alphabet: [u8; 20] = [
+        0x61u8, 0x62u8, 0x65u8, 0x78u8, 0x7Au8, // a, b, e, x, z
+        0x41u8, 0x42u8, 0x45u8, 0x58u8, 0x5Au8, // A, B, E, X, Z
+        0x30u8, 0x31u8, 0x32u8, 0x39u8,         // 0, 1, 2, 9
+        0x5Fu8, 0x2Du8, 0x20u8, 0x2Eu8, 0x2Fu8, 0x21u8, // _, -, ' ', ., /, !
+    ]
+    let len: u64 = t.pick(36u64)
+    let b: std.bytes.Bytes = std.bytes.Bytes.with_capacity(len)
+    let i: u64 = 0u64
+    while i < len {
+        b.push_byte(alphabet[t.pick(20u64)])
+        i += 1u64
+    }
+    b.into_str_lossy()
+}
+
+priv fn gen_unicode_ident(mut t: std.Tape) -> str {
+    let pieces: [str; 22] = [
+        "a", "b", "A", "B", "X", "1", "2", "_", "-", " ", ".",
+        "é", "É", "ü", "Ü", "ß", "ẞ", "İ", "Σ", "ς", "ﬄ", "Мир",
+    ]
+    let count: u64 = t.pick(16u64)
+    let out: str = std.text.with_capacity(count * 4u64)
+    let i: u64 = 0u64
+    while i < count {
+        out.push(pieces[t.pick(22u64)])
+        i += 1u64
+    }
+    out
+}
+
+priv fn pick_case_kind(mut t: std.Tape) -> CaseKind {
+    match t.pick(8u64) {
+        0u64 => .Snake,
+        1u64 => .ShoutySnake,
+        2u64 => .Kebab,
+        3u64 => .ShoutyKebab,
+        4u64 => .UpperCamel,
+        5u64 => .LowerCamel,
+        6u64 => .Title,
+        _ => .Train,
+    }
+}
+
+priv fn pick_delimited_kind(mut t: std.Tape) -> CaseKind {
+    match t.pick(6u64) {
+        0u64 => .Snake,
+        1u64 => .ShoutySnake,
+        2u64 => .Kebab,
+        3u64 => .ShoutyKebab,
+        4u64 => .Title,
+        _ => .Train,
+    }
+}
+
+test "property_idempotency_all_delimited_casings_ascii" (seed: u64, mut t: std.Tape) {
+    // All 6 delimited casings are strictly idempotent on every ASCII input.
+    let _ = seed
+    let s: str = gen_ascii_ident(mut t)
+    let k: CaseKind = pick_delimited_kind(mut t)
+    let once: str = convert(k, s)
+    let twice: str = convert(k, once)
+    assert twice == once
+}
+
+test "property_camel_idempotency_multi_letter_words_ascii" (seed: u64, mut t: std.Tape) {
+    // UpperCamel and LowerCamel are strictly idempotent when every word has >= 2 letters.
+    let _ = seed
+    let words_pool: [str; 8] = ["foo", "bar", "xml", "http", "beta", "node", "user", "data"]
+    let wc: u64 = t.pick(5u64)
+    let s: str = std.text.with_capacity(wc * 6u64)
+    let i: u64 = 0u64
+    while i < wc {
+        if i > 0u64 { s.push("_") }
+        s.push(words_pool[t.pick(8u64)])
+        i += 1u64
+    }
+    let uc1: str = to_upper_camel_case(s)
+    assert to_upper_camel_case(uc1) == uc1
+    let lc1: str = to_lower_camel_case(s)
+    assert to_lower_camel_case(lc1) == lc1
+}
+
+test "property_idempotency_delimited_casings_unicode" (seed: u64, mut t: std.Tape) {
+    // Snake/ShoutySnake/Kebab/ShoutyKebab are strictly 1-step idempotent on Unicode
+    // (including ß, ẞ, Σ, ς, ﬄ, Cyrillic, accents); Title/Train stabilize in <= 2 steps
+    // because heck 0.5.0 capitalize() expands leading ß->"SS" / ﬄ->"FFL" on pass 1
+    // and then normalizes "SS"->"Ss" / "FFL"->"Ffl" on pass 2.
+    let _ = seed
+    let pieces: [str; 18] = [
+        "a", "b", "A", "B", "1", "_", "-", " ",
+        "é", "É", "ü", "Ü", "ß", "ẞ", "Σ", "ς", "ﬄ", "Мир",
+    ]
+    let count: u64 = t.pick(14u64)
+    let s: str = std.text.with_capacity(count * 4u64)
+    let i: u64 = 0u64
+    while i < count {
+        s.push(pieces[t.pick(18u64)])
+        i += 1u64
+    }
+    let k: CaseKind = pick_delimited_kind(mut t)
+    let once: str = convert(k, s)
+    let twice: str = convert(k, once)
+    if k == .Title || k == .Train {
+        let thrice: str = convert(k, twice)
+        assert thrice == twice
+    } else {
+        assert twice == once
+    }
+}
+
+test "property_into_equals_allocating_and_converted_len" (seed: u64, mut t: std.Tape) {
+    let _ = seed
+    let s: str = if t.pick(2u64) == 0u64 { gen_ascii_ident(mut t) } else { gen_unicode_ident(mut t) }
+    let k: CaseKind = pick_case_kind(mut t)
+    let expected: str = convert(k, s)
+    let predicted: u64 = converted_len(k, s)
+    assert predicted == expected.len()
+
+    let buf: [u8; 256] = [0u8; 256]
+    let written: u64 = convert_into(k, s, mut buf)?
+    assert written == expected.len()
+    assert std.bytes.eq(buf[0u64..written], expected)
+}
+
+test "property_ascii_fast_path_matches_unicode_path_bit_for_bit" (seed: u64, mut t: std.Tape) {
+    let _ = seed
+    let s: str = gen_ascii_ident(mut t)
+    let k: CaseKind = pick_case_kind(mut t)
+
+    let sep: u8 = match k {
+        .Snake => 0x5Fu8,
+        .ShoutySnake => 0x5Fu8,
+        .Kebab => 0x2Du8,
+        .ShoutyKebab => 0x2Du8,
+        .UpperCamel => 0u8,
+        .LowerCamel => 0u8,
+        .Title => 0x20u8,
+        .Train => 0x2Du8,
+    }
+    let wm: u8 = match k {
+        .Snake => WORD_LOWER,
+        .Kebab => WORD_LOWER,
+        .ShoutySnake => WORD_UPPER,
+        .ShoutyKebab => WORD_UPPER,
+        .UpperCamel => WORD_CAP,
+        .Title => WORD_CAP,
+        .Train => WORD_CAP,
+        .LowerCamel => WORD_CAMEL,
+    }
+
+    let b_fast: [u8; 128] = [0u8; 128]
+    let b_uni: [u8; 128] = [0u8; 128]
+    let n_fast: u64 = convert_ascii_fast(s, mut b_fast, sep, wm)
+    assert n_fast != NON_ASCII_SENTINEL
+    let n_uni: u64 = convert_unicode_into(s, mut b_uni, sep, wm)?
+    assert n_fast == n_uni
+    assert std.bytes.eq(b_fast[0u64..n_fast], b_uni[0u64..n_uni])
+}
+
+test "property_word_count_invariant_across_delimited_casings" (seed: u64, mut t: std.Tape) {
+    // Delimited casings (snake, shouty_snake, kebab, shouty_kebab, title, train)
+    // always preserve the exact segmented word count of any ASCII identifier.
+    let _ = seed
+    let s: str = gen_ascii_ident(mut t)
+    let wc: u64 = word_count(s)
+    assert word_count(to_snake_case(s)) == wc
+    assert word_count(to_shouty_snake_case(s)) == wc
+    assert word_count(to_kebab_case(s)) == wc
+    assert word_count(to_shouty_kebab_case(s)) == wc
+    assert word_count(to_title_case(s)) == wc
+    assert word_count(to_train_case(s)) == wc
+}
+
+test "property_tight_buffer_exact_boundary" (seed: u64, mut t: std.Tape) {
+    let _ = seed
+    let s: str = if t.pick(2u64) == 0u64 { gen_ascii_ident(mut t) } else { gen_unicode_ident(mut t) }
+    let k: CaseKind = pick_case_kind(mut t)
+    let need: u64 = converted_len(k, s)
+    let buf: [u8; 256] = [0u8; 256]
+    let n: u64 = convert_into(k, s, mut buf[0u64..need])?
+    assert n == need
+    if need > 0u64 {
+        let too_small: Result<u64, CaseError> = try convert_into(k, s, mut buf[0u64..(need - 1u64)])
+        assert too_small is .Err(CaseError { kind: .BufferTooSmall, .. })
+    }
+}
+
+test "property_snake_kebab_and_shouty_separator_duality" (seed: u64, mut t: std.Tape) {
+    let _ = seed
+    let s: str = gen_ascii_ident(mut t)
+    let sn: str = to_snake_case(s)
+    let kb: str = to_kebab_case(s)
+    assert sn.len() == kb.len()
+    let sh_sn: str = to_shouty_snake_case(s)
+    let sh_kb: str = to_shouty_kebab_case(s)
+    assert sh_sn.len() == sh_kb.len()
+    assert sn.len() == sh_sn.len()
+    // Converting snake <-> kebab <-> shouty_snake <-> train <-> title round-trips cleanly
+    assert to_snake_case(kb) == sn
+    assert to_kebab_case(sn) == kb
+    assert to_shouty_snake_case(sn) == sh_sn
+    assert to_snake_case(sh_sn) == sn
+}
+
+// ---------------------------------------------------------------------------
+// 3. Zero-Trap Fuzz Tests (Arbitrary Raw Bytes & Mutated Identifiers)
+// ---------------------------------------------------------------------------
+
+test "fuzz_arbitrary_bytes_zero_traps_and_valid_utf8" (seed: u64, mut t: std.Tape) {
+    let _ = seed
+    let len: u64 = t.pick(48u64)
+    let raw: Vec<u8> = Vec.with_capacity(len)
+    let i: u64 = 0u64
+    while i < len {
+        raw.push(t.pick(256u64).to_u8())
+        i += 1u64
+    }
+    let sl: [u8] = raw.view_of()
+    let k: CaseKind = pick_case_kind(mut t)
+    let need: u64 = converted_len(k, sl)
+    let out: [u8; 256] = [0u8; 256]
+    let n: u64 = convert_into(k, sl, mut out)?
+    assert n == need
+    // Output must ALWAYS be valid UTF-8 even for completely arbitrary/corrupt input bytes!
+    std.bytes.validate_utf8(out[0u64..n])?
+    let wc: u64 = word_count(sl)
+    assert wc <= len
+}
+
+test "fuzz_unicode_strings_all_8_cases_zero_traps" (seed: u64, mut t: std.Tape) {
+    let _ = seed
+    let s: str = gen_unicode_ident(mut t)
+    let kinds: [CaseKind; 8] = [
+        .Snake, .ShoutySnake, .Kebab, .ShoutyKebab,
+        .UpperCamel, .LowerCamel, .Title, .Train,
+    ]
+    let out: [u8; 256] = [0u8; 256]
+    let i: u64 = 0u64
+    while i < 8u64 {
+        let k: CaseKind = kinds[i]
+        let n: u64 = convert_into(k, s, mut out)?
+        std.bytes.validate_utf8(out[0u64..n])?
+        assert n == converted_len(k, s)
+        i += 1u64
+    }
+}
+
+test "fuzz_mutated_identifiers_zero_traps" (seed: u64, mut t: std.Tape) {
+    let _ = seed
+    let base: [str; 6] = [
+        "XMLHttpRequest",
+        "XΣXΣ baﬄe",
+        "HTTP2ServerConfig",
+        "straßeName_İstanbul",
+        "ABC123dEEf456FOO",
+        "ПриветМир_café",
+    ]
+    let chosen: str = base[t.pick(6u64)]
+    let raw: std.bytes.Bytes = std.bytes.Bytes.with_capacity(chosen.len())
+    raw.push_str(chosen)
+    let n: u64 = raw.len()
+    assert n > 0u64
+    // Flip 1..3 bytes randomly and slice to random subrange
+    let flips: u64 = 1u64 + t.pick(3u64)
+    let f: u64 = 0u64
+    while f < flips {
+        raw.set(t.pick(n), t.pick(256u64).to_u8())
+        f += 1u64
+    }
+    let a: u64 = t.pick(n)
+    let b: u64 = a + t.pick(n - a + 1u64)
+    let sl: [u8] = raw.view_of()[a..b]
+    let out: [u8; 256] = [0u8; 256]
+    let k: CaseKind = pick_case_kind(mut t)
+    let written: u64 = convert_into(k, sl, mut out)?
+    assert written == converted_len(k, sl)
+    std.bytes.validate_utf8(out[0u64..written])?
+}

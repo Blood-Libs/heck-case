@@ -1,0 +1,172 @@
+/// Zero-allocation word segmentation matching `heck 0.5.0` word boundary rules.
+///
+/// Word boundaries are placed at:
+/// 1. Any non-alphanumeric Unicode scalar (folded; leading/trailing dropped).
+/// 2. After a lowercase-mode run immediately followed by an uppercase scalar
+///    (e.g., `camel|Case`, `abc123|Def`, `abc123|DEF`).
+/// 3. Before the final uppercase scalar of a consecutive uppercase run when
+///    followed by a lowercase scalar (e.g., `XML|Http|Request`, `ABC123|Def`,
+///    `ABC123D|Ef456`).
+namespace heck_case
+
+/// Advances `cursor` to the end of the next word in `input` and returns its
+/// half-open byte span `[start..end)`, or `.None` when no words remain.
+///
+/// Allocates zero heap memory (`@budget(max_heap_allocs: 0)`). Invalid UTF-8
+/// bytes are decoded lossily as `U+FFFD` (treated as separators) and never trap.
+@overflow(wrap)
+pub fn next_word_span(input: [u8], mut cursor: u64) -> Option<WordSpan> {
+    let n: u64 = input.len()
+
+    // 1. Skip leading non-alphanumeric separators.
+    let cur_cls: u8 = CLS_SEP
+    let cur_len: u64 = 0u64
+    while cursor < n {
+        let b: u8 = input[cursor]
+        if b < 0x80u8 {
+            let cls: u8 = ASCII_CLS[b.to_u64()]
+            if cls != CLS_SEP {
+                cur_cls = cls
+                cur_len = 1u64
+                break
+            }
+            cursor += 1u64
+        } else {
+            let (cp, step): (u32, u64) = decode_utf8_lossy(input, cursor, n)
+            let cls: u8 = classify_scalar(cp)
+            if cls != CLS_SEP {
+                cur_cls = cls
+                cur_len = step
+                break
+            }
+            cursor += step
+        }
+    }
+
+    if cursor >= n {
+        return .None
+    }
+
+    // 2. Walk the alphanumeric run applying `heck 0.5.0` WordMode rules.
+    let word_start: u64 = cursor
+    let pos: u64 = cursor
+    let cur_end: u64 = cursor + cur_len
+    let mode: u8 = 0u8 // WordMode::Boundary
+
+    while cur_end < n {
+        let nb: u8 = input[cur_end]
+        let next_cls: u8 = CLS_SEP
+        let next_len: u64 = 1u64
+        if nb < 0x80u8 {
+            next_cls = ASCII_CLS[nb.to_u64()]
+        } else {
+            let (ncp, nstep): (u32, u64) = decode_utf8_lossy(input, cur_end, n)
+            next_cls = classify_scalar(ncp)
+            next_len = nstep
+        }
+
+        if next_cls == CLS_SEP {
+            cursor = cur_end + next_len
+            return .Some(WordSpan { start: word_start, end: cur_end })
+        }
+
+        let next_mode: u8 = if cur_cls >= CLS_LOWER { cur_cls } else { mode }
+
+        // Rule 1: Word boundary AFTER current scalar if next_mode is Lowercase
+        // and the next scalar is Uppercase.
+        if next_mode == CLS_LOWER && next_cls == CLS_UPPER {
+            cursor = cur_end
+            return .Some(WordSpan { start: word_start, end: cur_end })
+        }
+
+        // Rule 2: Word boundary BEFORE current scalar if previous cased mode
+        // was Uppercase, current scalar is Uppercase, and next is Lowercase.
+        if mode == CLS_UPPER && cur_cls == CLS_UPPER && next_cls == CLS_LOWER {
+            cursor = pos
+            return .Some(WordSpan { start: word_start, end: pos })
+        }
+
+        mode = next_mode
+        pos = cur_end
+        cur_cls = next_cls
+        cur_end = cur_end + next_len
+    }
+
+    cursor = n
+    .Some(WordSpan { start: word_start, end: n })
+}
+
+/// Zero-allocation iterator over the segmented words of a `str` using exact
+/// `heck 0.5.0` word boundary rules.
+///
+/// Implements `std.Iter<WordSpan>` (for zero-alloc `for` loops) and exposes
+/// [[WordIter.next_view]] returning zero-copy `view str` slices directly.
+@derive(Copy)
+pub struct WordIter {
+    pub s: view str
+    pub pos: u64
+}
+
+/// Returns a zero-allocation [[WordIter]] over the segmented words of `s`.
+@inline(always)
+pub fn words(s: view str) -> WordIter {
+    WordIter { s, pos: 0u64 }
+}
+
+/// Yields the next word's byte span `[start..end)` with zero heap allocations.
+@inline
+pub fn WordIter.next_span(mut it: WordIter) -> Option<WordSpan> {
+    let bytes: [u8] = it.s
+    next_word_span(bytes, mut it.pos)
+}
+
+/// Yields the next word as a zero-copy `view str` slice borrowed from `it`.
+@inline
+pub fn WordIter.next_view(mut it: WordIter) -> Option<view str> from { it } {
+    let bytes: [u8] = it.s
+    match next_word_span(bytes, mut it.pos) {
+        .Some(span) => Option<view str>.Some(it.s[span.start..span.end]),
+        .None => Option<view str>.None,
+    }
+}
+
+impl std.Iter<WordSpan> for WordIter {
+    fn next(mut it: Self) -> Option<WordSpan> {
+        let bytes: [u8] = it.s
+        next_word_span(bytes, mut it.pos)
+    }
+}
+
+/// Collects all segmented words of `s` as zero-copy `view str` slices.
+pub fn words_views(s: view str) -> Vec<view str> {
+    let out: Vec<view str> = Vec.new()
+    let bytes: [u8] = s
+    let cursor: u64 = 0u64
+    while next_word_span(bytes, mut cursor) is .Some(span) {
+        let seg: view str = s[span.start..span.end]
+        out.push(seg)
+    }
+    out
+}
+
+/// Collects all segmented words of `s` as owned `str` values.
+pub fn split_words(s: str) -> Vec<str> {
+    let out: Vec<str> = Vec.new()
+    let bytes: [u8] = s
+    let cursor: u64 = 0u64
+    while next_word_span(bytes, mut cursor) is .Some(span) {
+        out.push(s[span.start..span.end].clone())
+    }
+    out
+}
+
+/// Counts the number of segmented words in `input` with zero heap allocations.
+@overflow(wrap)
+pub fn word_count(input: [u8]) -> u64 {
+    let cursor: u64 = 0u64
+    let count: u64 = 0u64
+    while next_word_span(input, mut cursor) is .Some(_) {
+        count += 1u64
+    }
+    count
+}

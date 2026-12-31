@@ -1,0 +1,16 @@
+/// Pure Blood zero-allocation Unicode & ASCII case conversion library with
+/// full semantic parity against `heck 0.5.0` (`snake_case`, `SHOUTY_SNAKE_CASE`,
+/// `kebab-case`, `SHOUTY-KEBAB-CASE`, `UpperCamelCase` / `PascalCase`,
+/// `lowerCamelCase`, `Title Case`, `Train-Case`, `snek_case`, `SHOUTY_SNEK_CASE`).
+/// Features single-pass ASCII fast path, full Unicode case classification and
+/// `SpecialCasing.txt` multi-scalar mappings (including Greek final sigma),
+/// zero-allocation `_into` APIs verified under `@budget(max_heap_allocs: 0)`,
+/// and zero-allocation `WordIter` word segmentation.
+/// Zero capabilities (`caps: []`), zero `unsafe`, zero external dependencies,
+/// freestanding `wasm32-unknown-unknown` compatible.
+Package {
+    name: "heck_case"
+    version: "0.1.0"
+    src: "."
+    caps: []
+}

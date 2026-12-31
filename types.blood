@@ -1,0 +1,121 @@
+/// Core types for `heck_case`: [[CaseKind]], [[CaseError]], [[CaseErrorKind]],
+/// and [[WordSpan]].
+///
+/// Full semantic parity with `heck 0.5.0` (MIT OR Apache-2.0):
+/// - All 8 canonical case styles: `Snake`, `ShoutySnake`, `Kebab`,
+///   `ShoutyKebab`, `UpperCamel`, `LowerCamel`, `Title`, `Train`.
+/// - Aliases matching `heck 0.5.0`: `Pascal` (`UpperCamel`), `Snek` (`Snake`),
+///   and `ShoutySnek` (`ShoutySnake`).
+/// - Zero-allocation error and word-span value types (`@derive(Copy, Eq, Hash, Show)`).
+namespace heck_case
+
+/// Target casing convention supported by `heck_case`, matching all 8 canonical
+/// cases of `heck 0.5.0`.
+@derive(Copy, Eq, Hash, Show)
+pub enum CaseKind {
+    /// `snake_case` — lowercase words separated by `'_'`.
+    Snake
+    /// `SHOUTY_SNAKE_CASE` — uppercase words separated by `'_'`.
+    ShoutySnake
+    /// `kebab-case` — lowercase words separated by `'-'`.
+    Kebab
+    /// `SHOUTY-KEBAB-CASE` — uppercase words separated by `'-'`.
+    ShoutyKebab
+    /// `UpperCamelCase` (`PascalCase`) — capitalized words with no separator.
+    UpperCamel
+    /// `lowerCamelCase` — first word lowercase, following words capitalized, no separator.
+    LowerCamel
+    /// `Title Case` — capitalized words separated by `' '`.
+    Title
+    /// `Train-Case` — capitalized words separated by `'-'`.
+    Train
+}
+
+/// Alias for [[CaseKind.UpperCamel]] (`PascalCase`).
+@inline(always)
+pub fn CaseKind.pascal() -> CaseKind {
+    .UpperCamel
+}
+
+/// Alias for [[CaseKind.Snake]] (`snek_case`).
+@inline(always)
+pub fn CaseKind.snek() -> CaseKind {
+    .Snake
+}
+
+/// Alias for [[CaseKind.ShoutySnake]] (`SHOUTY_SNEK_CASE`).
+@inline(always)
+pub fn CaseKind.shouty_snek() -> CaseKind {
+    .ShoutySnake
+}
+
+/// Word separator byte emitted between adjacent words for `kind`, or `.None`
+/// for camel cases (`UpperCamel`, `LowerCamel`).
+@inline(always)
+pub fn CaseKind.separator(kind: CaseKind) -> Option<u8> {
+    match kind {
+        .Snake => .Some(0x5Fu8),        // '_'
+        .ShoutySnake => .Some(0x5Fu8),  // '_'
+        .Kebab => .Some(0x2Du8),        // '-'
+        .ShoutyKebab => .Some(0x2Du8),  // '-'
+        .UpperCamel => .None,
+        .LowerCamel => .None,
+        .Title => .Some(0x20u8),        // ' '
+        .Train => .Some(0x2Du8),        // '-'
+    }
+}
+
+/// Canonical display name of `kind` (e.g. `"snake_case"`, `"UpperCamelCase"`).
+pub fn CaseKind.name(kind: CaseKind) -> str {
+    match kind {
+        .Snake => "snake_case",
+        .ShoutySnake => "SHOUTY_SNAKE_CASE",
+        .Kebab => "kebab-case",
+        .ShoutyKebab => "SHOUTY-KEBAB-CASE",
+        .UpperCamel => "UpperCamelCase",
+        .LowerCamel => "lowerCamelCase",
+        .Title => "Title Case",
+        .Train => "Train-Case",
+    }
+}
+
+/// Error kind for zero-allocation buffer conversion routines.
+@derive(Copy, Eq, Hash, Show)
+pub enum CaseErrorKind {
+    /// Destination slice did not have enough space for the converted UTF-8 output.
+    BufferTooSmall
+}
+
+/// Zero-allocation error returned by `*_into` conversion functions when the
+/// caller-supplied output buffer is too small.
+@derive(Copy, Eq, Hash, Show)
+pub struct CaseError {
+    pub kind: CaseErrorKind
+    pub capacity: u64
+}
+
+/// Constructs a `BufferTooSmall` [[CaseError]] recording the destination capacity.
+@inline(always)
+pub fn CaseError.buffer_too_small(capacity: u64) -> CaseError {
+    CaseError { kind: .BufferTooSmall, capacity }
+}
+
+/// Half-open byte span `[start..end)` of one segmented word inside an input
+/// slice or string.
+@derive(Copy, Eq, Hash, Show)
+pub struct WordSpan {
+    pub start: u64
+    pub end: u64
+}
+
+/// Byte length of `span` (`end - start`).
+@inline(always)
+pub fn WordSpan.len(span: WordSpan) -> u64 {
+    span.end - span.start
+}
+
+/// Whether `span` is empty (`start >= end`).
+@inline(always)
+pub fn WordSpan.is_empty(span: WordSpan) -> bool {
+    span.start >= span.end
+}
