@@ -90,6 +90,27 @@ assert it.next_view() == .None
 | Zero-alloc output without `fmt::Formatter` | `As*Case` + `fmt::Write` | Direct `to_*_into` (`@budget(max_heap_allocs: 0)`) + `converted_len` |
 | Zero-alloc word segmentation iterator | Internal `transform` only | Public `WordIter`, `next_word_span`, `words_views`, `word_count` |
 
+<!-- blood-libs:benchmarks:start -->
+## Benchmarks (Blood `v0.0.26` / pkg `v0.1.0` vs Rust `1.101`)
+
+Measured on Linux x86_64 (AMD Ryzen 9 9950X3D, Ubuntu 24.04 Docker, Clang 18.1.3, LLD/`wasm-ld` 18.1.3, `rustc 1.101.0`, Node.js v22.24.0 V8, `wasm-opt` 108, `gzip -9 -n`) against `heck` 0.5.0 using identical fixtures, identical FNV-1a 64-bit output checksums (`14176857851892108746`), ABBA interleaving, and `5×` liveness gates. Full harness and all 280 libraries: [`Blood-Libs/benchmarks`](https://github.com/Blood-Libs/benchmarks).
+
+**Workload:** 275-heck-case Benchmark Workload (8-Mode Unicode & ASCII Identifier Case Conversion)
+
+| Metric | Blood `v0.0.26` (`0 unsafe`) | Rust `1.101` (`lto=fat`) | Comparison |
+|---|---:|---:|---|
+| **Native x86_64 speed** (median, 15 ABBA) | 6.218 ms/call | 20.564 ms/call | **Blood 3.31× faster** |
+| **Native Peak RSS** (`/usr/bin/time -v`) | 2128 KiB | 2124 KiB | 0% |
+| **Native ELF binary** (stripped release) | 178.6 KiB | 333.0 KiB | -46% |
+| **Release build time** (cold) | 2.2s | 2.6s | 1.2× faster Blood build |
+| **WASM32 speed** (Node V8, 0 host imports) | 7.564 ms/call | 41.181 ms/call | **Blood 5.44× faster** |
+| **WASM32 `speed` size** (raw / `gzip -9 -n`) | 39.4 KiB / **10.5 KiB** | 53.6 KiB / 19.8 KiB | -47% gzip |
+| **WASM32 `size + wasm-opt -Oz`** (raw / gz) | 29.6 KiB / **9.9 KiB** | 41.7 KiB / 18.5 KiB | -46% gzip |
+| **Native LLVM test suite** (`--engine native`) | `ok listed=0 picked=64 executed=64 passed=64 failed=0 skipped=0 refused=0` (0.95s) | — | 0 failed, 0 refused |
+
+> **Honest note:** **Blood is 3.31× faster natively** (`6.218 ms` vs `20.564 ms`) and **Blood is 5.44× faster in WASM32** (-46% `Oz` gz), with `0 unsafe`, `caps: []`, -46% native ELF, and 0% Peak RSS.
+<!-- blood-libs:benchmarks:end -->
+
 ## Credits & License
 
 - Licensed under the **MIT License** (see [`LICENSE`](LICENSE)).
