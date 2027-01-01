@@ -1,8 +1,18 @@
 # `heck_case` — Pure Blood Zero-Alloc Unicode & ASCII Case Conversion Library
 
-<!-- blood-libs:install:start -->
-> **Install (Blood `v0.0.26`):** `blood pkg add github:Blood-Libs/heck-case@v0.1.0 --name heck_case` · Pure Blood (`caps: []`, `0 unsafe`, native + freestanding `wasm32-unknown-unknown`).
-<!-- blood-libs:install:end -->
+<!-- blood-libs:header:start -->
+<p align="left"><a href="https://github.com/Blood-Libs/heck-case/actions/workflows/ci.yml"><img src="https://github.com/Blood-Libs/heck-case/actions/workflows/ci.yml/badge.svg" alt="CI"></a> <img src="https://raw.githubusercontent.com/Blood-Libs/.github/main/assets/badges/blood-v0026.svg" alt="Blood v0.0.26"> <img src="https://raw.githubusercontent.com/Blood-Libs/.github/main/assets/badges/caps-empty.svg" alt="caps: []"> <img src="https://raw.githubusercontent.com/Blood-Libs/.github/main/assets/badges/unsafe-zero.svg" alt="0 unsafe"> <img src="https://raw.githubusercontent.com/Blood-Libs/.github/main/assets/badges/wasm-freestanding.svg" alt="wasm32 0 imports"> <img src="https://raw.githubusercontent.com/Blood-Libs/.github/main/assets/badges/license-mit.svg" alt="MIT"></p>
+
+> **Install (`Blood v0.0.26`):** `blood pkg add github:Blood-Libs/heck-case@v0.1.0 --name heck_case`
+> **Docs & Benchmarks:** [blood-libs.github.io/heck-case/](https://blood-libs.github.io/heck-case/) · **Catalog:** [Blood-Libs Catalog](https://github.com/Blood-Libs/.github/blob/main/CATALOG.md) · **All 340 benchmarks:** [Blood-Libs/benchmarks](https://github.com/Blood-Libs/benchmarks) · **Category:** Text, Unicode & Templates
+
+| Target | Blood `v0.0.26` | Rust `1.101` | Delta |
+|---|---:|---:|---|
+| Native x86_64 | 6.218 ms | 20.564 ms | **Blood 3.31× faster** |
+| WASM32 `Oz` gz | 9.9 KiB | 18.5 KiB | -46% |
+| Native ELF / RSS | 178.6 KiB / 2128 KiB | 333.0 KiB / 2124 KiB | -46% ELF |
+| LLVM Tests | 64/64 passed (0.95s) | N/A | `0 failed` |
+<!-- blood-libs:header:end -->
 
 Clean-room, zero-allocation **Unicode & ASCII case conversion library** in pure
 **Blood `v0.0.26`** with 100% semantic parity against
