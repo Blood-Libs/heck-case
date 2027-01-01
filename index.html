@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>heck-case | Blood-Libs Pure Blood Library</title>
+  <meta name="description" content="heck-case (v0.1.0): Pure-Blood (caps: [], 0 unsafe, freestanding wasm32) zero-dep Unicode/ASCII case conversion engine (snake/kebab/camel/pascal/title/train/sho">
+  <link rel="canonical" href="https://blood-libs.github.io/heck-case/">
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Blood-Libs">
+  <meta property="og:title" content="heck-case | Blood-Libs Pure Blood Library">
+  <meta property="og:description" content="heck-case (v0.1.0): Pure-Blood (caps: [], 0 unsafe, freestanding wasm32) zero-dep Unicode/ASCII case conversion engine (snake/kebab/camel/pascal/title/train/sho">
+  <meta property="og:url" content="https://blood-libs.github.io/heck-case/">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="heck-case | Blood-Libs Pure Blood Library">
+  <meta name="twitter:description" content="heck-case (v0.1.0): Pure-Blood (caps: [], 0 unsafe, freestanding wasm32) zero-dep Unicode/ASCII case conversion engine (snake/kebab/camel/pascal/title/train/sho">
+  <script>(function(){try{var t=localStorage.getItem("blood-libs-theme");if(!t){t=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";}document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
+  <link rel="stylesheet" href="./style.css">
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareSourceCode", "name": "heck-case", "description": "Pure-Blood (caps: [], 0 unsafe, freestanding wasm32) zero-dep Unicode/ASCII case conversion engine (snake/kebab/camel/pascal/title/train/shouty): compact full-Unicode + SpecialCasing tables, @budget(max_heap_allocs: 0) _into APIs & 100% heck 0.5.0 parity", "version": "v0.1.0", "programmingLanguage": "Blood", "codeRepository": "https://github.com/Blood-Libs/heck-case", "url": "https://blood-libs.github.io/heck-case/", "license": "https://opensource.org/licenses/MIT", "keywords": ["blood", "blood-lang", "case-conversion", "heck", "snake-case", "unicode", "wasm32", "zero-alloc", "zero-unsafe"], "dateModified": "2026-12-31"}</script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div id="live-status" class="sr-only" aria-live="polite"></div>
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="brand-group">
+        <a class="brand" href="../"><svg class="brand-mark" viewBox="0 0 32 32" width="22" height="22" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#161513"/><path d="M16 5.5 L24.5 17.5 A8.8 8.8 0 1 1 7.5 17.5 Z" fill="#9E1B24"/><path d="M16 5.5 L24.5 17.5 A8.8 8.8 0 0 1 16 26.3 Z" fill="#C9333E"/><path d="M16 11 L20 17.2 A4.2 4.2 0 0 1 16 21.8 Z" fill="#F7F6F3" fill-opacity="0.22"/></svg><span>Blood-Libs</span></a>
+        <span class="crumb-sep" aria-hidden="true">/</span><span class="crumb-current">heck-case</span>
+      </div>
+      <nav class="site-nav" id="site-nav" aria-label="Primary">
+        <a href="#install">Install</a><a href="#benchmarks">Benchmarks</a><a href="#documentation">Docs</a><a href="#api">API</a><a href="#changelog">Changelog</a><a href="https://github.com/Blood-Libs/heck-case" rel="noopener">GitHub</a>
+      </nav>
+      <div class="header-actions">
+        <button type="button" class="icon-btn" id="theme-toggle" aria-label="Switch to dark theme">
+          <span class="theme-label">Dark</span>
+        </button>
+        <button type="button" class="icon-btn menu-toggle" id="menu-toggle" aria-expanded="false" aria-controls="site-nav" aria-label="Toggle navigation menu">
+          Menu
+        </button>
+      </div>
+    </div>
+  </header>
+  <main id="main">
+    
+    <section class="masthead">
+      <div class="container">
+        <h1>heck-case</h1>
+        <p class="masthead-sub">Pure-Blood (caps: [], 0 unsafe, freestanding wasm32) zero-dep Unicode/ASCII case conversion engine (snake/kebab/camel/pascal/title/train/shouty): compact full-Unicode + SpecialCasing tables, @budget(max_heap_allocs: 0) _into APIs &amp; 100% heck 0.5.0 parity</p>
+        <div class="meta-line"><span>Version <strong class="mono">v0.1.0</strong></span><span>License <strong>MIT</strong></span><span>Purity <strong class="mono">caps: []</strong>, 0 unsafe</span><span>Target <strong class="mono">wasm32-unknown-unknown</strong></span><span>Tests <strong class="tnum">64/64 native passed</strong> (0.95s)</span><span>Upstream <strong>heck 0.5.0</strong></span></div>
+        <div class="cta-row">
+          <a class="btn-primary" href="https://github.com/Blood-Libs/heck-case" rel="noopener">View source on GitHub</a>
+          <a class="btn-quiet" href="https://github.com/Blood-Libs/heck-case/releases/tag/v0.1.0" rel="noopener">Release v0.1.0</a>
+          <a class="btn-quiet" href="../benchmarks/">All benchmarks</a>
+        </div>
+      </div>
+    </section>
+
+    <div class="container">
+      <section class="section" id="install">
+        <h2>Install</h2>
+        <p class="section-lead">Requires Blood <span class="mono">v0.0.26</span>. Core library declares <span class="mono">caps: []</span> and uses zero <span class="mono">unsafe</span> blocks.</p>
+        <div class="install-grid">
+          <div class="copy-block">
+            <div class="copy-head">
+              <span class="mono">CLI (blood pkg add)</span>
+              <button type="button" class="copy-btn" data-copy="install-cmd" aria-label="Copy install command">Copy</button>
+            </div>
+            <pre><code id="install-cmd"><span class="tok-kw">blood</span> <span class="tok-kw">pkg</span> <span class="tok-kw">add</span> github:Blood-Libs/heck-case@v0.1.0 --name heck_case</code></pre>
+          </div>
+          <div class="copy-block">
+            <div class="copy-head">
+              <span class="mono">package.blood</span>
+              <button type="button" class="copy-btn" data-copy="pkg-blood-snip" aria-label="Copy package.blood snippet">Copy</button>
+            </div>
+            <pre><code id="pkg-blood-snip"><span class="tok-kw">Package</span> {
+    name: <span class="tok-str">&quot;my_app&quot;</span>
+    src: <span class="tok-str">&quot;.&quot;</span>
+    deps: [<span class="tok-kw">Dep</span> { name: <span class="tok-str">&quot;heck_case&quot;</span>, caps: [] }]
+    caps: []
+}</code></pre>
+          </div>
+        </div>
+      </section>
+
+      
+        <section class="section" id="benchmarks">
+          <h2>Benchmarks vs Rust 1.101</h2>
+          <p class="section-lead">Measured on AMD Ryzen 9 9950X3D (Ubuntu 24.04, Blood v0.0.26, rustc 1.101.0) with deterministic fixtures and exact FNV-1a parity checksums. Full suite in <a href="../benchmarks/">Blood-Libs Benchmarks</a>.</p>
+          <div class="bench-grid">
+            <div class="bench-panel">
+              <div class="bench-panel-head">
+                <span class="bench-panel-title">Native x86_64 latency</span>
+                <span class="bench-verdict is-blood">Blood 3.31x faster</span>
+              </div>
+              <div class="bar-row"><span class="bar-label">Blood</span><div class="bar-track"><div class="bar-fill blood" style="width:30.2%"></div></div><span class="bar-val">6.218 ms</span></div>
+              <div class="bar-row"><span class="bar-label">Rust</span><div class="bar-track"><div class="bar-fill rust" style="width:100.0%"></div></div><span class="bar-val">20.56 ms</span></div>
+              <p class="bench-note">6 iters per sample, 15 ABBA rounds, lower is faster.</p>
+            </div>
+            
+            <div class="bench-panel">
+              <div class="bench-panel-head">
+                <span class="bench-panel-title">WASM32 freestanding (Node v22 V8)</span>
+                <span class="bench-verdict is-blood">Blood 5.44x faster</span>
+              </div>
+              <div class="bar-row"><span class="bar-label">Blood</span><div class="bar-track"><div class="bar-fill blood" style="width:18.4%"></div></div><span class="bar-val">7.564 ms</span></div>
+              <div class="bar-row"><span class="bar-label">Rust</span><div class="bar-track"><div class="bar-fill rust" style="width:100.0%"></div></div><span class="bar-val">41.18 ms</span></div>
+              <p class="bench-note">6 iters per sample, 0 host imports, lower is faster.</p>
+            </div>
+            <div class="bench-panel">
+              <div class="bench-panel-head">
+                <span class="bench-panel-title">Native ELF binary size</span>
+                <span class="bench-verdict is-blood">-46% vs Rust</span>
+              </div>
+              <div class="bar-row"><span class="bar-label">Blood</span><div class="bar-track"><div class="bar-fill blood" style="width:53.6%"></div></div><span class="bar-val">178.6 KiB</span></div>
+              <div class="bar-row"><span class="bar-label">Rust</span><div class="bar-track"><div class="bar-fill rust" style="width:100.0%"></div></div><span class="bar-val">333.0 KiB</span></div>
+              <p class="bench-note">WASM Oz gzip: <strong>9.9 KiB</strong> vs Rust 18.5 KiB (-46%)</p>
+            </div>
+            <div class="bench-panel">
+              <div class="bench-panel-head">
+                <span class="bench-panel-title">Native peak RSS</span>
+                <span class="bench-verdict is-rust">+0% vs Rust</span>
+              </div>
+              <div class="bar-row"><span class="bar-label">Blood</span><div class="bar-track"><div class="bar-fill blood" style="width:100.0%"></div></div><span class="bar-val">2128 KiB</span></div>
+              <div class="bar-row"><span class="bar-label">Rust</span><div class="bar-track"><div class="bar-fill rust" style="width:99.8%"></div></div><span class="bar-val">2124 KiB</span></div>
+              <p class="bench-note">Measured with default overflow traps enabled in Blood.</p>
+            </div>
+          </div>
+          
+          <div class="verify-box">
+            <div><span class="verify-label">Fixture size</span><span class="verify-val">217989 bytes</span></div>
+            <div><span class="verify-label">FNV-1a parity checksum</span><span class="verify-val">14176857851892108746</span></div>
+            <div><span class="verify-label">5x liveness scaling</span><span class="verify-val">Blood 5.02x / Rust 5.00x</span></div>
+            <div style="grid-column: 1 / -1;"><span class="verify-label">Fixture SHA-256</span><span class="verify-val">9e0219ddd90268364222102ce276d3af60838fd09ab0ed7bd0fad4eaff1692c8</span></div>
+          </div>
+          <div class="caveat-box"><strong>Methodology note</strong><p><strong>Blood is 3.31× faster natively</strong> (<code>6.218 ms</code> vs <code>20.564 ms</code>) and <strong>Blood is 5.44× faster in WASM32</strong> (-46% <code>Oz</code> gz), with <code>0 unsafe</code>, <code>caps: []</code>, -46% native ELF, and 0% Peak RSS.</p></div>
+        </section>
+
+      <section class="section" id="documentation">
+        <h2>Documentation</h2>
+        <div class="prose"><p>Clean-room, zero-allocation <strong>Unicode &amp; ASCII case conversion library</strong> in pure <strong>Blood <code>v0.0.26</code></strong> with 100% semantic parity against <a href="https://github.com/withoutboats/heck" rel="noopener"><code>withoutboats/heck</code></a> (<code>heck 0.5.0</code>, 1.85B+ downloads, <code>MIT OR Apache-2.0</code>).</p>
+<h2 id="doc-capabilities-scope">Capabilities &amp; Scope<a class="heading-anchor" href="#doc-capabilities-scope" aria-label="Link to section">#</a></h2>
+<ul><li><strong>All 8 Canonical Casings + 3 Aliases (<code>types.blood</code>, <code>convert.blood</code>):</strong></li><li><code>snake_case</code> (<code>to_snake_case</code>, <code>to_snake_case_into</code>) + <code>snek_case</code> alias (<code>to_snek_case</code>, <code>to_snek_case_into</code>)</li><li><code>SHOUTY_SNAKE_CASE</code> (<code>to_shouty_snake_case</code>, <code>to_shouty_snake_case_into</code>) + <code>SHOUTY_SNEK_CASE</code> alias (<code>to_shouty_snek_case</code>, <code>to_shouty_snek_case_into</code>)</li><li><code>kebab-case</code> (<code>to_kebab_case</code>, <code>to_kebab_case_into</code>)</li><li><code>SHOUTY-KEBAB-CASE</code> (<code>to_shouty_kebab_case</code>, <code>to_shouty_kebab_case_into</code>)</li><li><code>UpperCamelCase</code> (<code>to_upper_camel_case</code>, <code>to_upper_camel_case_into</code>) + <code>PascalCase</code> alias (<code>to_pascal_case</code>, <code>to_pascal_case_into</code>)</li><li><code>lowerCamelCase</code> (<code>to_lower_camel_case</code>, <code>to_lower_camel_case_into</code>)</li><li><code>Title Case</code> (<code>to_title_case</code>, <code>to_title_case_into</code>)</li><li><code>Train-Case</code> (<code>to_train_case</code>, <code>to_train_case_into</code>)</li><li>Dynamic dispatch: <code>CaseKind</code> enum (<code>@derive(Copy, Eq, Hash, Show)</code>), <code>convert(kind, s)</code>, <code>convert_into(kind, input, mut out)</code>, <code>converted_len(kind, input)</code>.</li><li><strong>Zero-Allocation Word Segmentation (<code>words.blood</code>):</strong></li><li><code>WordIter</code> (<code>words(s)</code> implementing <code>std.Iter&lt;WordSpan&gt;</code> + <code>WordIter.next_view()</code> returning zero-copy <code>view str</code> slices), <code>next_word_span(input, mut cursor)</code>, <code>words_views(s)</code>, <code>split_words(s)</code>, and <code>word_count(input)</code>.</li><li>Exact <code>heck 0.5.0</code> <code>WordMode</code> boundary semantics (<code>XMLHttpRequest</code> -&gt; <code>XML|Http|Request</code>, <code>ABC123dEEf456FOO</code> -&gt; <code>ABC123d|E|Ef456|FOO</code>, <code>99BOTTLES</code> -&gt; <code>99bottles</code>).</li><li><strong>Single-Pass ASCII Fast Path &amp; Full Unicode Engine (<code>unicode.blood</code>, <code>convert.blood</code>):</strong></li><li><strong>Pure ASCII fast path:</strong> single-pass byte engine driven by a 256-byte <code>ASCII_CLS</code> LUT with compile-time <code>(sep, word_mode)</code> specialization — zero UTF-8 decoding, zero pre-scans, zero heap allocations.</li><li><strong>Full Unicode parity:</strong> O(1) 2-bit table (<code>304 B</code>) for Latin-1, Latin Ext-A/B, IPA, Greek &amp; Cyrillic (<code>U+0080..=U+052F</code>) + checkpointed delta-varint range tables (<code>1.6 KiB</code>) covering all 1,112,064 scalars, Greek final sigma (<code>XΣXΣ</code> -&gt; <code>xσxς</code>), Turkish <code>İ</code> (<code>U+0130</code> -&gt; <code>i\u{0307}</code>), and all 102 unconditional <code>SpecialCasing.txt</code> multi-scalar uppercase expansions (<code>ß</code> -&gt; <code>SS</code>, <code>baﬄe</code> -&gt; <code>BAFFLE</code>, polytonic Greek, Armenian ligatures).</li></ul>
+<h2 id="doc-design-highlights">Design Highlights<a class="heading-anchor" href="#doc-design-highlights" aria-label="Link to section">#</a></h2>
+<ul><li><strong>Pure &amp; freestanding:</strong> <code>caps: []</code>, <code>0 unsafe</code>, <code>0 extern service</code>, <strong>0 external dependencies</strong> (<code>std</code> only) — compiles identically on native LLVM, BIR VM, and freestanding <code>wasm32-unknown-unknown</code> (<code>0</code> host imports).</li><li><strong>Proven zero-allocation hot paths (<code>@budget(max_heap_allocs: 0)</code>):</strong> every <code>*_into</code> function (ASCII, Unicode, and tight-buffer <code>CaseError</code> paths), <code>convert_into</code>, <code>converted_len</code>, <code>next_word_span</code>, <code>word_count</code>, and <code>WordIter</code> pass <code>@budget(max_heap_allocs: 0)</code> verification in the Blood BIR VM.</li><li><strong>Verified &amp; fuzz-hardened:</strong> 64 tests across <code>heck_case_tests.blood</code> and <code>budget_property_tests.blood</code> porting 100% of upstream <code>heck 0.5.0</code> unit tests and doc examples, 5 <code>@budget(max_heap_allocs: 0)</code> proofs, 8 <code>std.Tape</code> property tests (including fast-path vs Unicode-path bit-exact equivalence), and 3 zero-trap fuzz suites validating UTF-8 output on arbitrary raw bytes.</li></ul>
+<h2 id="doc-installation">Installation<a class="heading-anchor" href="#doc-installation" aria-label="Link to section">#</a></h2>
+<p>Add <code>heck_case</code> to your <code>package.blood</code>:</p>
+<div class="copy-block"><div class="copy-head"><span class="mono">blood</span><button type="button" class="copy-btn" data-copy="doc-code-1" aria-label="Copy blood snippet">Copy</button></div><pre><code id="doc-code-1"><span class="tok-kw">Package</span> {
+    name: <span class="tok-str">&quot;my_app&quot;</span>
+    src: <span class="tok-str">&quot;.&quot;</span>
+    deps: [
+        <span class="tok-kw">Dep</span> { name: <span class="tok-str">&quot;heck_case&quot;</span>, git: <span class="tok-str">&quot;https://github.com/Blood-Libs/heck-case&quot;</span>, tag: <span class="tok-str">&quot;v0.1.0&quot;</span>, caps: [] }
+    ]
+    caps: []
+}</code></pre></div>
+<h2 id="doc-quick-start">Quick Start<a class="heading-anchor" href="#doc-quick-start" aria-label="Link to section">#</a></h2>
+<h3 id="doc-owned-string-conversions">Owned String Conversions<a class="heading-anchor" href="#doc-owned-string-conversions" aria-label="Link to section">#</a></h3>
+<div class="copy-block"><div class="copy-head"><span class="mono">blood</span><button type="button" class="copy-btn" data-copy="doc-code-2" aria-label="Copy blood snippet">Copy</button></div><pre><code id="doc-code-2"><span class="tok-kw">assert</span> heck_case.to_snake_case(<span class="tok-str">&quot;XMLHttpRequest&quot;</span>) == <span class="tok-str">&quot;xml_http_request&quot;</span>
+<span class="tok-kw">assert</span> heck_case.to_shouty_snake_case(<span class="tok-str">&quot;XΣXΣ baﬄe&quot;</span>) == <span class="tok-str">&quot;XΣXΣ_BAFFLE&quot;</span>
+<span class="tok-kw">assert</span> heck_case.to_kebab_case(<span class="tok-str">&quot;MixedUP CamelCase&quot;</span>) == <span class="tok-str">&quot;mixed-up-camel-case&quot;</span>
+<span class="tok-kw">assert</span> heck_case.to_upper_camel_case(<span class="tok-str">&quot;snake_case&quot;</span>) == <span class="tok-str">&quot;SnakeCase&quot;</span>
+<span class="tok-kw">assert</span> heck_case.to_lower_camel_case(<span class="tok-str">&quot;SHOUTY_SNAKE_CASE&quot;</span>) == <span class="tok-str">&quot;shoutySnakeCase&quot;</span>
+<span class="tok-kw">assert</span> heck_case.to_title_case(<span class="tok-str">&quot;hello_world&quot;</span>) == <span class="tok-str">&quot;Hello World&quot;</span>
+<span class="tok-kw">assert</span> heck_case.to_train_case(<span class="tok-str">&quot;hello_world&quot;</span>) == <span class="tok-str">&quot;Hello-World&quot;</span></code></pre></div>
+<h3 id="doc-zero-alloc-buffer-conversions-word-iteration">Zero-Alloc Buffer Conversions &amp; Word Iteration<a class="heading-anchor" href="#doc-zero-alloc-buffer-conversions-word-iteration" aria-label="Link to section">#</a></h3>
+<div class="copy-block"><div class="copy-head"><span class="mono">blood</span><button type="button" class="copy-btn" data-copy="doc-code-3" aria-label="Copy blood snippet">Copy</button></div><pre><code id="doc-code-3"><span class="tok-kw">let</span> buf: [<span class="tok-type">u8</span>; <span class="tok-num">64</span>] = [<span class="tok-num">0u8</span>; <span class="tok-num">64</span>]
+<span class="tok-kw">let</span> n: <span class="tok-type">u64</span> = heck_case.to_snake_case_into(<span class="tok-str">&quot;HTTP2ServerConfig&quot;</span>, <span class="tok-kw">mut</span> buf)?
+<span class="tok-kw">assert</span> std.bytes.eq(buf[<span class="tok-num">0u64</span>..n], <span class="tok-str">&quot;http2_server_config&quot;</span>)
+
+<span class="tok-kw">let</span> it: heck_case.WordIter = heck_case.words(<span class="tok-str">&quot;XMLHttpRequest&quot;</span>)
+<span class="tok-kw">assert</span> it.next_view() == .Some(<span class="tok-str">&quot;XML&quot;</span>)
+<span class="tok-kw">assert</span> it.next_view() == .Some(<span class="tok-str">&quot;Http&quot;</span>)
+<span class="tok-kw">assert</span> it.next_view() == .Some(<span class="tok-str">&quot;Request&quot;</span>)
+<span class="tok-kw">assert</span> it.next_view() == .None</code></pre></div>
+<h2 id="doc-parity-coverage-vs-upstream-heck-050">Parity &amp; Coverage vs Upstream <code>heck 0.5.0</code><a class="heading-anchor" href="#doc-parity-coverage-vs-upstream-heck-050" aria-label="Link to section">#</a></h2>
+<div class="table-wrap"><table><thead><tr><th>Capability</th><th>Upstream <code>heck 0.5.0</code></th><th><code>heck_case</code> <code>v0.1.0</code></th></tr></thead><tbody><tr><td><code>snake_case</code> / <code>snek_case</code></td><td>Yes (<code>ToSnakeCase</code>, <code>AsSnakeCase</code>, <code>ToSnekCase</code>)</td><td>Yes (<code>to_snake_case</code>, <code>to_snake_case_into</code>, <code>to_snek_case</code>)</td></tr><tr><td><code>SHOUTY_SNAKE_CASE</code> / <code>SHOUTY_SNEK_CASE</code></td><td>Yes (<code>ToShoutySnakeCase</code>, <code>AsShoutySnakeCase</code>, <code>ToShoutySnekCase</code>)</td><td>Yes (<code>to_shouty_snake_case</code>, <code>to_shouty_snake_case_into</code>, <code>to_shouty_snek_case</code>)</td></tr><tr><td><code>kebab-case</code> &amp; <code>SHOUTY-KEBAB-CASE</code></td><td>Yes (<code>ToKebabCase</code>, <code>ToShoutyKebabCase</code>)</td><td>Yes (<code>to_kebab_case*</code>, <code>to_shouty_kebab_case*</code>)</td></tr><tr><td><code>UpperCamelCase</code> / <code>PascalCase</code> &amp; <code>lowerCamelCase</code></td><td>Yes (<code>ToUpperCamelCase</code>, <code>ToPascalCase</code>, <code>ToLowerCamelCase</code>)</td><td>Yes (<code>to_upper_camel_case*</code>, <code>to_pascal_case*</code>, <code>to_lower_camel_case*</code>)</td></tr><tr><td><code>Title Case</code> &amp; <code>Train-Case</code></td><td>Yes (<code>ToTitleCase</code>, <code>ToTrainCase</code>)</td><td>Yes (<code>to_title_case*</code>, <code>to_train_case*</code>)</td></tr><tr><td>Unicode word boundaries, final sigma <code>ς</code>, <code>SpecialCasing.txt</code></td><td>Yes (<code>core::char</code>)</td><td>Yes (100% parity, 3 KiB tables, O(1) Latin/Greek/Cyrillic)</td></tr><tr><td>Zero-alloc output without <code>fmt::Formatter</code></td><td><code>As*Case</code> + <code>fmt::Write</code></td><td>Direct <code>to_*_into</code> (<code>@budget(max_heap_allocs: 0)</code>) + <code>converted_len</code></td></tr><tr><td>Zero-alloc word segmentation iterator</td><td>Internal <code>transform</code> only</td><td>Public <code>WordIter</code>, <code>next_word_span</code>, <code>words_views</code>, <code>word_count</code></td></tr></tbody></table></div>
+<h2 id="doc-benchmarks-blood-v0026-pkg-v010-vs-rust-1101">Benchmarks (Blood <code>v0.0.26</code> / pkg <code>v0.1.0</code> vs Rust <code>1.101</code>)<a class="heading-anchor" href="#doc-benchmarks-blood-v0026-pkg-v010-vs-rust-1101" aria-label="Link to section">#</a></h2>
+<p>Measured on Linux x86_64 (AMD Ryzen 9 9950X3D, Ubuntu 24.04 Docker, Clang 18.1.3, LLD/<code>wasm-ld</code> 18.1.3, <code>rustc 1.101.0</code>, Node.js v22.24.0 V8, <code>wasm-opt</code> 108, <code>gzip -9 -n</code>) against <code>heck</code> 0.5.0 using identical fixtures, identical FNV-1a 64-bit output checksums (<code>14176857851892108746</code>), ABBA interleaving, and <code>5×</code> liveness gates. Full harness and all 280 libraries: <a href="../benchmarks/"><code>Blood-Libs/benchmarks</code></a>.</p>
+<p><strong>Workload:</strong> 275-heck-case Benchmark Workload (8-Mode Unicode &amp; ASCII Identifier Case Conversion)</p>
+<div class="table-wrap"><table><thead><tr><th>Metric</th><th class="num">Blood <code>v0.0.26</code> (<code>0 unsafe</code>)</th><th class="num">Rust <code>1.101</code> (<code>lto=fat</code>)</th><th>Comparison</th></tr></thead><tbody><tr><td><strong>Native x86_64 speed</strong> (median, 15 ABBA)</td><td class="num">6.218 ms/call</td><td class="num">20.564 ms/call</td><td><strong>Blood 3.31× faster</strong></td></tr><tr><td><strong>Native Peak RSS</strong> (<code>/usr/bin/time -v</code>)</td><td class="num">2128 KiB</td><td class="num">2124 KiB</td><td>0%</td></tr><tr><td><strong>Native ELF binary</strong> (stripped release)</td><td class="num">178.6 KiB</td><td class="num">333.0 KiB</td><td>-46%</td></tr><tr><td><strong>Release build time</strong> (cold)</td><td class="num">2.2s</td><td class="num">2.6s</td><td>1.2× faster Blood build</td></tr><tr><td><strong>WASM32 speed</strong> (Node V8, 0 host imports)</td><td class="num">7.564 ms/call</td><td class="num">41.181 ms/call</td><td><strong>Blood 5.44× faster</strong></td></tr><tr><td><strong>WASM32 <code>speed</code> size</strong> (raw / <code>gzip -9 -n</code>)</td><td class="num">39.4 KiB / <strong>10.5 KiB</strong></td><td class="num">53.6 KiB / 19.8 KiB</td><td>-47% gzip</td></tr><tr><td><strong>WASM32 <code>size + wasm-opt -Oz</code></strong> (raw / gz)</td><td class="num">29.6 KiB / <strong>9.9 KiB</strong></td><td class="num">41.7 KiB / 18.5 KiB</td><td>-46% gzip</td></tr><tr><td><strong>Native LLVM test suite</strong> (<code>--engine native</code>)</td><td class="num"><code>ok listed=0 picked=64 executed=64 passed=64 failed=0 skipped=0 refused=0</code> (0.95s)</td><td class="num">—</td><td>0 failed, 0 refused</td></tr></tbody></table></div>
+<blockquote><p><strong>Honest note:</strong> <strong>Blood is 3.31× faster natively</strong> (<code>6.218 ms</code> vs <code>20.564 ms</code>) and <strong>Blood is 5.44× faster in WASM32</strong> (-46% <code>Oz</code> gz), with <code>0 unsafe</code>, <code>caps: []</code>, -46% native ELF, and 0% Peak RSS.</p></blockquote>
+<h2 id="doc-credits-license">Credits &amp; License<a class="heading-anchor" href="#doc-credits-license" aria-label="Link to section">#</a></h2>
+<ul><li>Licensed under the <strong>MIT License</strong> (see <a href="https://github.com/Blood-Libs/heck-case/blob/main/LICENSE" rel="noopener"><code>LICENSE</code></a>).</li><li>Upstream attribution and specification notes are documented in <a href="https://github.com/Blood-Libs/heck-case/blob/main/NOTICE.md" rel="noopener"><code>NOTICE.md</code></a>.</li></ul></div>
+      </section>
+
+      
+    <section class="section" id="api">
+      <h2>API &amp; Modules</h2>
+      <p class="section-lead">7 Blood files, 2,577 LOC, 30 public functions, and 5 public types/constants extracted directly from <span class="mono">main</span>.</p>
+      
+      <div class="toolbar">
+        <div class="field field-search">
+          <label for="mod-search">Filter modules and symbols</label>
+          <input id="mod-search" class="input" type="search" placeholder="Search file path, pub fn, struct, enum..." autocomplete="off">
+        </div>
+      </div>
+      <div class="results-bar">
+        <span id="mod-count">Showing 6 of 6 files</span>
+      </div>
+      <div class="module-list" id="mod-list">
+        <details class="module-row" data-search="convert.blood pub fn to_snake_case_into(input: [u8], mut out: [u8]) -&gt; u64 fails pub fn to_snek_case_into(input: [u8], mut out: [u8]) -&gt; u64 fails pub fn to_shouty_snake_case_into(input: [u8], mut out: [u8]) -&gt; u64 fails pub fn to_shouty_snek_case_into(input: [u8], mut out: [u8]) -&gt; u64 fails pub fn to_kebab_case_into(input: [u8], mut out: [u8]) -&gt; u64 fails pub fn to_shouty_kebab_case_into(input: [u8], mut out: [u8]) -&gt; u64 fails pub fn to_upper_camel_case_into(input: [u8], mut out: [u8]) -&gt; u64 fails pub fn to_pascal_case_into(input: [u8], mut out: [u8]) -&gt; u64 fails pub fn to_lower_camel_case_into(input: [u8], mut out: [u8]) -&gt; u64 fails pub fn to_title_case_into(input: [u8], mut out: [u8]) -&gt; u64 fails pub fn to_train_case_into(input: [u8], mut out: [u8]) -&gt; u64 fails pub fn convert_into(kind: casekind, input: [u8], mut out: [u8]) -&gt; u64 fails pub fn converted_len(kind: casekind, input: [u8]) -&gt; u64 pub fn convert(kind: casekind, s: str) -&gt; str pub fn to_snake_case(s: str) -&gt; str pub fn to_snek_case(s: str) -&gt; str pub fn to_shouty_snake_case(s: str) -&gt; str pub fn to_shouty_snek_case(s: str) -&gt; str pub fn to_kebab_case(s: str) -&gt; str pub fn to_shouty_kebab_case(s: str) -&gt; str pub fn to_upper_camel_case(s: str) -&gt; str pub fn to_pascal_case(s: str) -&gt; str pub fn to_lower_camel_case(s: str) -&gt; str pub fn to_title_case(s: str) -&gt; str pub fn to_train_case(s: str) -&gt; str "><summary><span class="mod-file">convert.blood</span><span class="mod-meta mod-hide-sm">603 LOC</span><span class="mod-meta mod-hide-sm">0 types</span><span class="mod-meta">25 pub fn</span></summary><div class="mod-body"><p class="mod-group-label">Public functions</p><ul class="mod-sig-list"><li><span class="tok-kw">pub</span> <span class="tok-kw">fn</span> to_snake_case_into(input: [<span class="tok-type">u8</span>], <span class="tok-kw">mut</span> out: [<span class="tok-type">u8</span>]) -&gt; <span class="tok-type">u64</span> <span class="tok-kw">fails</span></li><li><span class="tok-kw">pub</span> <span class="tok-kw">fn</span> to_snek_case_into(input: [<span class="tok-type">u8</span>], <span class="tok-kw">mut</span> out: [<span class="tok-type">u8</span>]) -&gt; <span class="tok-type">u64</span> <span class="tok-kw">fails</span></li><li><span class="tok-kw">pub</span> <span class="tok-kw">fn</span> to_shouty_snake_case_into(input: [<span class="tok-type">u8</span>], <span class="tok-kw">mut</span> out: [<span class="tok-type">u8</span>]) -&gt; <span class="tok-type">u64</span> <span class="tok-kw">fails</span></li><li><span class="tok-kw">pub</span> <span class="tok-kw">fn</span> to_shouty_snek_case_into(input: [<span class="tok-type">u8</span>], <span class="tok-kw">mut</span> out: [<span class="tok-type">u8</span>]) -&gt; <span class="tok-type">u64</span> <span class="tok-kw">fails</span></li><li><span class="tok-kw">pub</span> <span class="tok-kw">fn</span> to_kebab_case_into(input: [<span class="tok-type">u8</span>], <span class="tok-kw">mut</span> out: [<span class="tok-type">u8</span>]) -&gt; <span class="tok-type">u64</span> <span class="tok-kw">fails</span></li><li><span class="tok-kw">pub</span> <span class="tok-kw">fn</span> to_shouty_kebab_case_into(input: [<span class="tok-type">u8</span>], <span class="tok-kw">mut</span> out: [<span class="tok-type">u8</span>]) -&gt; <span class="tok-type">u64</span> <span class="tok-kw">fails</span></li><li><span class="tok-kw">pub</span> <span class="tok-kw">fn</span> to_upper_camel_case_into(input: [<span class="tok-type">u8</span>], <span class="tok-kw">mut</span> out: [<span class="tok-type">u8</span>]) -&gt; <span class="tok-type">u64</span> <span class="tok-kw">fails</span></li><li><span class="tok-kw">pub</span> <span class="tok-kw">fn</span> to_pascal_case_into(input: [<span class="tok-type">u8</span>], <span class="tok-kw">mut</span> out: [<span class="tok-type">u8</span>]) -&gt; <span class="tok-type">u64</span> <span class="tok-kw">fails</span></li><li><span class="tok-kw">pub</span> <span class="tok-kw">fn</span> to_lower_camel_case_into(input: [<span class="tok-type">u8</span>], <span class="tok-kw">mut</span> out: [<span class="tok-type">u8</span>]) -&gt; <span class="tok-type">u64</span> <span class="tok-kw">fails</span></li><li><span class="tok-kw">pub</span> <span class="tok-kw">fn</span> to_title_case_into(input: [<span class="tok-type">u8</span>], <span class="tok-kw">mut</span> out: [<span class="tok-type">u8</span>]) -&gt; <span class="tok-type">u64</span> <span class="tok-kw">fails</span></li><li><span class="tok-kw">pub</span> <span class="tok-kw">fn</span> to_train_case_into(input: [<span class="tok-type">u8</span>], <span class="tok-kw">mut</span> out: [<span class="tok-type">u8</span>]) -&gt; <span class="tok-type">u64</span> <span class="tok-kw">fails</span></li><li><span class="tok-kw">pub</span> <span class="tok-kw">fn</span> convert_into(kind: CaseKind, input: [<span class="tok-type">u8</span>], <span class="tok-kw">mut</span> out: [<span class="tok-type">u8</span>]) -&gt; <span class="tok-type">u64</span> <span class="tok-kw">fails</span></li><li><span class="tok-kw">pub</span> <span class="tok-kw">fn</span> converted_len(kind: CaseKind, input: [<span class="tok-type">u8</span>]) -&gt; <span class="tok-type">u64</span></li><li><span class="tok-kw">pub</span> <span class="tok-kw">fn</span> convert(kind: CaseKind, s: <span class="tok-type">str</span>) -&gt; <span class="tok-type">str</span></li><li><span class="tok-kw">pub</span> <span class="tok-kw">fn</span> to_snake_case(s: <span class="tok-type">str</span>) -&gt; <span class="tok-type">str</span></li><li><span class="tok-kw">pub</span> <span class="tok-kw">fn</span> to_snek_case(s: <span class="tok-type">str</span>) -&gt; <span class="tok-type">str</span></li><li><span class="tok-kw">pub</span> <span class="tok-kw">fn</span> to_shouty_snake_case(s: <span class="tok-type">str</span>) -&gt; <span class="tok-type">str</span></li><li><span class="tok-kw">pub</span> <span class="tok-kw">fn</span> to_shouty_snek_case(s: <span class="tok-type">str</span>) -&gt; <span class="tok-type">str</span></li><li><span class="tok-kw">pub</span> <span class="tok-kw">fn</span> to_kebab_case(s: <span class="tok-type">str</span>) -&gt; <span class="tok-type">str</span></li><li><span class="tok-kw">pub</span> <span class="tok-kw">fn</span> to_shouty_kebab_case(s: <span class="tok-type">str</span>) -&gt; <span class="tok-type">str</span></li><li><span class="tok-kw">pub</span> <span class="tok-kw">fn</span> to_upper_camel_case(s: <span class="tok-type">str</span>) -&gt; <span class="tok-type">str</span></li><li><span class="tok-kw">pub</span> <span class="tok-kw">fn</span> to_pascal_case(s: <span class="tok-type">str</span>) -&gt; <span class="tok-type">str</span></li><li><span class="tok-kw">pub</span> <span class="tok-kw">fn</span> to_lower_camel_case(s: <span class="tok-type">str</span>) -&gt; <span class="tok-type">str</span></li><li><span class="tok-kw">pub</span> <span class="tok-kw">fn</span> to_title_case(s: <span class="tok-type">str</span>) -&gt; <span class="tok-type">str</span></li><li><span class="tok-kw">pub</span> <span class="tok-kw">fn</span> to_train_case(s: <span class="tok-type">str</span>) -&gt; <span class="tok-type">str</span></li></ul><p style="margin:0.75rem 0 0;font-size:0.8125rem;"><a href="https://github.com/Blood-Libs/heck-case/blob/main/convert.blood" rel="noopener">View convert.blood on GitHub</a></p></div></details><details class="module-row" data-search="types.blood  pub enum casekind pub enum caseerrorkind pub struct caseerror pub struct wordspan"><summary><span class="mod-file">types.blood</span><span class="mod-meta mod-hide-sm">121 LOC</span><span class="mod-meta mod-hide-sm">4 types</span><span class="mod-meta">0 pub fn</span></summary><div class="mod-body"><p class="mod-group-label">Public types & constants</p><ul class="mod-sig-list"><li><span class="tok-kw">pub</span> <span class="tok-kw">enum</span> CaseKind</li><li><span class="tok-kw">pub</span> <span class="tok-kw">enum</span> CaseErrorKind</li><li><span class="tok-kw">pub</span> <span class="tok-kw">struct</span> CaseError</li><li><span class="tok-kw">pub</span> <span class="tok-kw">struct</span> WordSpan</li></ul><p style="margin:0.75rem 0 0;font-size:0.8125rem;"><a href="https://github.com/Blood-Libs/heck-case/blob/main/types.blood" rel="noopener">View types.blood on GitHub</a></p></div></details><details class="module-row" data-search="unicode.blood  "><summary><span class="mod-file">unicode.blood</span><span class="mod-meta mod-hide-sm">462 LOC</span><span class="mod-meta mod-hide-sm">0 types</span><span class="mod-meta">0 pub fn</span></summary><div class="mod-body"><p class="mod-group-label">Internal or re-export module. Inspect full source on GitHub.</p><p style="margin:0.75rem 0 0;font-size:0.8125rem;"><a href="https://github.com/Blood-Libs/heck-case/blob/main/unicode.blood" rel="noopener">View unicode.blood on GitHub</a></p></div></details><details class="module-row" data-search="words.blood pub fn next_word_span(input: [u8], mut cursor: u64) -&gt; option&lt;wordspan&gt; pub fn words(s: view str) -&gt; worditer pub fn words_views(s: view str) -&gt; vec&lt;view str&gt; pub fn split_words(s: str) -&gt; vec&lt;str&gt; pub fn word_count(input: [u8]) -&gt; u64 pub struct worditer"><summary><span class="mod-file">words.blood</span><span class="mod-meta mod-hide-sm">172 LOC</span><span class="mod-meta mod-hide-sm">1 types</span><span class="mod-meta">5 pub fn</span></summary><div class="mod-body"><p class="mod-group-label">Public types & constants</p><ul class="mod-sig-list"><li><span class="tok-kw">pub</span> <span class="tok-kw">struct</span> WordIter</li></ul><p class="mod-group-label">Public functions</p><ul class="mod-sig-list"><li><span class="tok-kw">pub</span> <span class="tok-kw">fn</span> next_word_span(input: [<span class="tok-type">u8</span>], <span class="tok-kw">mut</span> cursor: <span class="tok-type">u64</span>) -&gt; <span class="tok-type">Option</span>&lt;WordSpan&gt;</li><li><span class="tok-kw">pub</span> <span class="tok-kw">fn</span> words(s: view <span class="tok-type">str</span>) -&gt; WordIter</li><li><span class="tok-kw">pub</span> <span class="tok-kw">fn</span> words_views(s: view <span class="tok-type">str</span>) -&gt; <span class="tok-type">Vec</span>&lt;view <span class="tok-type">str</span>&gt;</li><li><span class="tok-kw">pub</span> <span class="tok-kw">fn</span> split_words(s: <span class="tok-type">str</span>) -&gt; <span class="tok-type">Vec</span>&lt;<span class="tok-type">str</span>&gt;</li><li><span class="tok-kw">pub</span> <span class="tok-kw">fn</span> word_count(input: [<span class="tok-type">u8</span>]) -&gt; <span class="tok-type">u64</span></li></ul><p style="margin:0.75rem 0 0;font-size:0.8125rem;"><a href="https://github.com/Blood-Libs/heck-case/blob/main/words.blood" rel="noopener">View words.blood on GitHub</a></p></div></details><details class="module-row" data-search="budget_property_tests.blood test suite"><summary><span class="mod-file">budget_property_tests.blood</span><span class="mod-meta mod-hide-sm">430 LOC</span><span class="mod-meta mod-hide-sm">Test suite</span><span class="mod-meta">0 tests</span></summary><div class="mod-body"><p style="margin:0;font-size:0.8125rem;">Verification test file. <a href="https://github.com/Blood-Libs/heck-case/blob/main/budget_property_tests.blood" rel="noopener">View budget_property_tests.blood on GitHub</a></p></div></details><details class="module-row" data-search="heck_case_tests.blood test suite"><summary><span class="mod-file">heck_case_tests.blood</span><span class="mod-meta mod-hide-sm">789 LOC</span><span class="mod-meta mod-hide-sm">Test suite</span><span class="mod-meta">0 tests</span></summary><div class="mod-body"><p style="margin:0;font-size:0.8125rem;">Verification test file. <a href="https://github.com/Blood-Libs/heck-case/blob/main/heck_case_tests.blood" rel="noopener">View heck_case_tests.blood on GitHub</a></p></div></details>
+      </div>
+    </section>
+
+      
+        <section class="section" id="changelog">
+          <h2>Changelog</h2>
+          <div class="prose"><p>All notable changes to <code>heck_case</code> (<code>Blood-Libs/heck-case</code>) are documented here.</p>
+<h2 id="chg-010---2026-12-31">[0.1.0] - 2026-12-31<a class="heading-anchor" href="#chg-010---2026-12-31" aria-label="Link to section">#</a></h2>
+<h3 id="chg-added">Added<a class="heading-anchor" href="#chg-added" aria-label="Link to section">#</a></h3>
+<ul><li><strong>Core Types (<code>types.blood</code>):</strong> <code>CaseKind</code> enum (<code>Snake</code>, <code>ShoutySnake</code>, <code>Kebab</code>, <code>ShoutyKebab</code>, <code>UpperCamel</code>, <code>LowerCamel</code>, <code>Title</code>, <code>Train</code>, plus <code>pascal()</code>, <code>snek()</code>, <code>shouty_snek()</code>, <code>separator()</code>, <code>name()</code>), zero-allocation <code>CaseError</code> / <code>CaseErrorKind.BufferTooSmall</code>, and <code>WordSpan</code>.</li><li><strong>Compact Unicode &amp; ASCII Tables (<code>unicode.blood</code>):</strong> 256-byte <code>ASCII_CLS</code> LUT, 304-byte O(1) 2-bit table for <code>U+0080..=U+052F</code> (Latin, Greek, Cyrillic), 16-checkpoint delta-varint <code>Lowercase</code> and <code>Uppercase</code> tables for <code>&gt;= U+0530</code>, <code>U+0130</code> (<code>İ</code> -&gt; <code>i\u{0307}</code>), and all 102 unconditional <code>SpecialCasing.txt</code> multi-scalar uppercase expansions (<code>ß</code> -&gt; <code>SS</code>, <code>ﬀ..ﬆ</code>, polytonic Greek, Armenian ligatures).</li><li><strong>Zero-Allocation Word Segmentation (<code>words.blood</code>):</strong> <code>next_word_span</code>, <code>WordIter</code> (<code>std.Iter&lt;WordSpan&gt;</code>, <code>next_span</code>, <code>next_view</code>), <code>words</code>, <code>words_views</code>, <code>split_words</code>, and <code>word_count</code> matching <code>heck 0.5.0</code> <code>WordMode</code> rules.</li><li><strong>High-Performance Dual API (<code>convert.blood</code>):</strong> single-pass pure-ASCII fast path and full Unicode zero-allocation engine backing <code>to_snake_case_into</code>, <code>to_snek_case_into</code>, <code>to_shouty_snake_case_into</code>, <code>to_shouty_snek_case_into</code>, <code>to_kebab_case_into</code>, <code>to_shouty_kebab_case_into</code>, <code>to_upper_camel_case_into</code>, <code>to_pascal_case_into</code>, <code>to_lower_camel_case_into</code>, <code>to_title_case_into</code>, <code>to_train_case_into</code>, <code>convert_into</code>, <code>converted_len</code>, and owned <code>str</code> wrappers.</li><li><strong>Verification Suite:</strong> 64 tests across <code>heck_case_tests.blood</code> and <code>budget_property_tests.blood</code> porting 100% of <code>heck 0.5.0</code> upstream unit tests, 5 <code>@budget(max_heap_allocs: 0)</code> proofs, 8 <code>std.Tape</code> property tests, and 3 zero-trap fuzz suites.</li></ul></div>
+        </section>
+
+      <section class="section" id="related">
+        <h2>Related Packages</h2>
+        <p class="section-lead">Category: Text, Search &amp; Unicode. Topics: blood, blood-lang, case-conversion, heck, snake-case, unicode, wasm32, zero-alloc, zero-unsafe.</p>
+        <div class="related-grid"><a class="pkg-card" href="../unicode-text/"><div class="pkg-card-top"><span class="pkg-name">unicode-text</span><span class="pkg-ver">v0.2.0</span></div><p class="pkg-desc">Unicode 18.0.0 UAX #29 segmentation, UAX #15 NFC/NFD/NFKC/NFKD normalization, and UAX #11 terminal width</p></a><a class="pkg-card" href="../textwrap/"><div class="pkg-card-top"><span class="pkg-name">textwrap</span><span class="pkg-ver">v0.1.0</span></div><p class="pkg-desc">Knuth-Plass optimal-fit and greedy Unicode-aware word wrapping, ANSI-preserving wrap, indent/dedent/refill, and hyphenation</p></a><a class="pkg-card" href="../deunicode/"><div class="pkg-card-top"><span class="pkg-name">deunicode</span><span class="pkg-ver">v0.1.0</span></div><p class="pkg-desc">Unicode to pure ASCII transliterator &amp; slug engine: block-deduped 1.11M-codepoint table (30% smaller), SIMD u8x32 ASCII fast path, @budget(max_heap_allocs: 0) &amp; 100% deunicode 1.6.2 + slug parity</p></a><a class="pkg-card" href="../whatlang/"><div class="pkg-card-top"><span class="pkg-name">whatlang</span><span class="pkg-ver">v0.1.0</span></div><p class="pkg-desc">70-language &amp; 25-script natural language detector: compact 89.6 KiB inverted trigram index, SIMD u8x32 script scan, stack hash table @budget(max_heap_allocs: 0) &amp; 100% whatlang 0.18.0 parity</p></a><a class="pkg-card" href="../unicode-bidi/"><div class="pkg-card-top"><span class="pkg-name">unicode-bidi</span><span class="pkg-ver">v0.1.0</span></div><p class="pkg-desc">UAX #9 Unicode 16.0.0 Bidirectional Algorithm: 14.2 KiB O(1) UCD tables (1.11M code points), SIMD ASCII fast path, UTF-8/UTF-16, @budget(max_heap_allocs: 0) &amp; unicode-bidi 0.3.18 parity</p></a><a class="pkg-card" href="../comfy-table/"><div class="pkg-card-top"><span class="pkg-name">comfy-table</span><span class="pkg-ver">v0.1.0</span></div><p class="pkg-desc">Unicode-aware terminal table builder &amp; dynamic column layout engine: all 13 presets, modifiers, constraints, CJK/ZWJ wrapping &amp; truncation, ANSI styling &amp; comfy-table 8.0.1 byte-for-byte parity</p></a></div>
+        <nav class="pager" aria-label="Adjacent packages"><a href="../http-cache-policy/"><span class="pager-dir">Previous package</span><span class="pager-name">http-cache-policy</span></a><a class="next" href="../email-address/"><span class="pager-dir">Next package</span><span class="pager-name">email-address</span></a></nav>
+      </section>
+    </div>
+    
+  </main>
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <strong>Blood-Libs</strong>: pure Blood (<span class="mono">caps: []</span>, 0 unsafe, freestanding <span class="mono">wasm32-unknown-unknown</span>) libraries.
+        <br>Updated 2027-01-01. Package license: MIT.
+      </div>
+      <div class="footer-links">
+        <a href="../">Catalog</a>
+        <a href="../benchmarks/" >Benchmarks</a>
+        <a href="./llms.txt">llms.txt</a>
+        <a href="https://github.com/Blood-Libs" rel="noopener">GitHub Org</a>
+      </div>
+    </div>
+  </footer>
+  <script src="./app.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,25 @@
+# heck-case (Blood-Libs)
+
+> Pure-Blood (caps: [], 0 unsafe, freestanding wasm32) zero-dep Unicode/ASCII case conversion engine (snake/kebab/camel/pascal/title/train/shouty): compact full-Unicode + SpecialCasing tables, @budget(max_heap_allocs: 0) _into APIs & 100% heck 0.5.0 parity
+
+- Version: v0.1.0
+- Package name: heck_case
+- Install: `blood pkg add github:Blood-Libs/heck-case@v0.1.0 --name heck_case`
+- License: MIT
+- Purity: caps: [], 0 unsafe, freestanding wasm32-unknown-unknown
+- Category: Text, Search & Unicode
+- Repository: https://github.com/Blood-Libs/heck-case
+- Docs: https://blood-libs.github.io/heck-case/
+- Benchmarks: https://blood-libs.github.io/benchmarks/
+
+## Benchmark Summary (vs Rust 1.101, Ryzen 9 9950X3D)
+- Native x86_64: Blood 6.218 ms vs Rust 20.56 ms (3.31x Rust/Blood)
+- WASM32: Blood 7.564 ms vs Rust 41.18 ms
+- Native ELF: Blood 178.6 KiB vs Rust 333.0 KiB (-46%)
+- Peak RSS: Blood 2128 KiB vs Rust 2124 KiB (+0%)
+
+## Modules (4 source files, 2577 LOC, 30 pub fn)
+- `convert.blood` (603 LOC, 25 pub fn, 0 pub types)
+- `types.blood` (121 LOC, 0 pub fn, 4 pub types)
+- `unicode.blood` (462 LOC, 0 pub fn, 0 pub types)
+- `words.blood` (172 LOC, 5 pub fn, 1 pub types)
